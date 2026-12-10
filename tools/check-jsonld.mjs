@@ -7,7 +7,7 @@
 //   - every reference ({"@id": …} without other keys) resolves to a node of
 //     the same graph, and references point at the expected types;
 //   - nothing that is not visible: no FAQPage, HowTo, Review, rating or Q&A
-//     markup anywhere; BlogPosting headline/description/dates/section/tags/
+//     markup anywhere; BlogPosting headline/description/dates/section/
 //     citations, SoftwareSourceCode name/repository and ItemList entries
 //     match what the page shows; breadcrumb and list URLs exist in the build;
 //   - identity: Person.description equals the home page's meta description
@@ -43,7 +43,7 @@ const isRef = (v) =>
 /** Required fields per type: name → predicate. */
 const REQUIRED = {
   Person: { name: str, url: own, description: str },
-  WebSite: { url: own, name: str, inLanguage: Array.isArray, author: isRef, publisher: isRef },
+  WebSite: { url: own, name: str, inLanguage: (v) => v === "en", author: isRef, publisher: isRef },
   WebPage: { url: own, name: str, description: str, inLanguage: str, isPartOf: isRef },
   ProfilePage: { url: own, name: str, inLanguage: str, isPartOf: isRef, mainEntity: isRef },
   CollectionPage: { url: own, name: str, description: str, inLanguage: str, isPartOf: isRef },
@@ -61,7 +61,6 @@ const REQUIRED = {
     publisher: isRef,
     isPartOf: isRef,
     articleSection: str,
-    keywords: Array.isArray,
     wordCount: (v) => Number.isInteger(v) && v > 0,
     image: absUrl,
   },
@@ -71,7 +70,8 @@ const REQUIRED = {
     url: own,
     author: isRef,
     codeRepository: absUrl,
-    programmingLanguage: (v) => Array.isArray(v) && v.length > 0,
+    // Optional: GitHub reports no language for some repositories.
+    programmingLanguage: (v) => v === undefined || (Array.isArray(v) && v.length > 0 && v.every(str)),
   },
   CreativeWork: { name: str },
 };
@@ -139,8 +139,6 @@ for (const file of htmlFiles(dist)) {
     else if (byId.has(n["@id"])) r.fail(where, `duplicate @id ${n["@id"]}`);
     else byId.set(n["@id"], n);
   }
-  // The language door "/" always redirects and is no page of its own.
-  if (url === "/") continue;
   const noindex = /<meta name="robots" content="[^"]*noindex/.test(html);
   const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
   const lang = html.match(/<html\b[^>]*\slang="([^"]+)"/)?.[1];
@@ -199,7 +197,7 @@ for (const file of htmlFiles(dist)) {
       if (page.url !== canonical) r.fail(where, `page node url ${page.url} ≠ canonical ${canonical}`);
       if (page.description !== description.replace(/&quot;/g, '"').replace(/&amp;/g, "&"))
         r.fail(where, "page node description ≠ meta description");
-      if (/^\/(de|en)\/$/.test(url)) homeDescription[lang] = page.description;
+      if (url === "/") homeDescription[lang] = page.description;
     }
   }
 
@@ -217,13 +215,16 @@ for (const file of htmlFiles(dist)) {
   for (const list of graph.filter((n) => n["@type"] === "ItemList")) {
     if (list.numberOfItems !== list.itemListElement.length) r.fail(where, "ItemList.numberOfItems ≠ entries");
     list.itemListElement.forEach((it, i) => {
-      if (it.position !== i + 1 || !own(it.url) || !str(it.name))
+      // Entries are pages of this site, or (repositories without a text of
+      // their own, brief §4) the GitHub repository the page links to.
+      if (it.position !== i + 1 || !absUrl(it.url) || !str(it.name))
         r.fail(where, `ItemList entry ${i + 1} malformed`);
-      else {
+      else if (own(it.url)) {
         if (!existsSync(fileOf(it.url))) r.fail(where, `ItemList entry ${it.url} does not exist`);
         if (!hrefs.has(it.url.slice(SITE.length)))
           r.fail(where, `ItemList entry ${it.url} is not linked on the page`);
-      }
+      } else if (!it.url.startsWith("https://github.com/") || !hrefs.has(it.url))
+        r.fail(where, `external ItemList entry ${it.url} is not a GitHub link on the page`);
     });
   }
 
@@ -241,8 +242,8 @@ for (const file of htmlFiles(dist)) {
     if (post.dateModified !== (times[1] ?? times[0])) r.fail(where, "dateModified ≠ visible change date");
     if (post.dateModified < post.datePublished) r.fail(where, "dateModified before datePublished");
     if (!visible.includes(post.articleSection)) r.fail(where, `section "${post.articleSection}" not visible`);
-    for (const k of post.keywords)
-      if (!visible.includes(`#${k}`)) r.fail(where, `keyword ${k} not visible as a tag`);
+    for (const k of post.keywords ?? [])
+      if (!visible.includes(k)) r.fail(where, `keyword ${k} not visible on the page`);
     const image = post.image.startsWith(SITE) ? fileOf(post.image) : null;
     if (!image || !existsSync(image)) r.fail(where, `BlogPosting.image ${post.image} not in the build`);
     // Compared without whitespace: tags in the HTML break the text at other places.
@@ -263,7 +264,7 @@ for (const file of htmlFiles(dist)) {
   }
 
   const code = graph.find((n) => n["@type"] === "SoftwareSourceCode" || n["@type"] === "CreativeWork");
-  if (code && /\/projects\/[^/]+\/$/.test(url)) {
+  if (code && /^\/work\/[^/]+\/$/.test(url)) {
     if (code.name !== h1) r.fail(where, `project name "${code.name}" ≠ <h1> "${h1}"`);
     if (code.codeRepository && !hrefs.has(code.codeRepository))
       r.fail(where, `codeRepository ${code.codeRepository} not linked on the page`);
@@ -275,17 +276,19 @@ for (const { where, lang, person } of people) {
   if (homeDescription[lang] && person.description !== homeDescription[lang])
     r.fail(where, "Person.description differs from the home page's description");
 }
-for (const lang of ["de", "en"]) {
-  const about = join(dist, lang, "about", "index.html");
-  if (!existsSync(about)) continue;
-  const graph = JSON.parse(read(about).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])[
-    "@graph"
-  ];
-  const person = graph.find((n) => n["@type"] === "Person");
-  if (!text(read(about)).includes(person.affiliation.name))
-    r.fail(`/${lang}/about/`, "the facts on About do not name the university of the JSON-LD Person");
-  if (graph.find((n) => n["@type"] === "ProfilePage")?.mainEntity?.["@id"] !== person["@id"])
-    r.fail(`/${lang}/about/`, "ProfilePage.mainEntity is not the Person");
+{
+  const about = join(dist, "about", "index.html");
+  if (!existsSync(about)) r.fail("/about/", "page missing");
+  else {
+    const graph = JSON.parse(
+      read(about).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1],
+    )["@graph"];
+    const person = graph.find((n) => n["@type"] === "Person");
+    if (!text(read(about)).includes(person.affiliation.name))
+      r.fail("/about/", "the facts on About do not name the university of the JSON-LD Person");
+    if (graph.find((n) => n["@type"] === "ProfilePage")?.mainEntity?.["@id"] !== person["@id"])
+      r.fail("/about/", "ProfilePage.mainEntity is not the Person");
+  }
 }
 
 r.done(`${pages} pages, ${nodes} nodes: types, required fields, references, visible text, identity`);

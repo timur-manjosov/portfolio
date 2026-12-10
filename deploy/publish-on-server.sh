@@ -249,7 +249,7 @@ expect_200() { # <path>
 check_site() { # <expected-headers.tsv> [<check-urls.txt>]
   local headers_file="$1" urls_file="${2:-}" path name value headers want n=0
   FAILURES=0
-  for path in /de/ /en/ /de/blog/ /en/blog/ /en/projects/ /de/feed.xml /en/feed.xml /sitemap.xml /llms.txt; do
+  for path in / /work/ /writing/ /about/ /contact/ /feed.xml /ledger.json /sitemap.xml /llms.txt; do
     expect_200 "${path}"
   done
   if [[ -n "${urls_file}" && -f "${urls_file}" ]]; then
@@ -263,7 +263,7 @@ check_site() { # <expected-headers.tsv> [<check-urls.txt>]
   fi
   log "  ${n} new or changed URL(s) checked"
   # Security headers incl. the CSP: exactly as configured, on a page and a 404.
-  for path in /en/ "/de/gibt-es-nicht-${STAMP}/"; do
+  for path in / "/does-not-exist-${STAMP}/"; do
     headers="$("${CURL[@]}" -o /dev/null -D - "${BASE}${path}" | tr -d '\r' |
       awk -F': ' 'NF > 1 { printf "%s: %s\n", tolower($1), substr($0, index($0, ": ") + 2) }' || true)"
     while IFS=$'\t' read -r name value; do
@@ -310,7 +310,7 @@ if [[ "${MODE}" == dry-run || "${MODE}" == apply ]]; then
   fi
   if [[ -f "${STAGE}/site.tar.gz" ]]; then
     listing="$(tar -tzf "${STAGE}/site.tar.gz" 2>/dev/null || true)"
-    for f in index.html 404.html de/index.html en/index.html sitemap.xml; do
+    for f in index.html 404.html work/index.html writing/index.html sitemap.xml ledger.json; do
       grep -qxF "./${f}" <<<"${listing}" || problem "build is incomplete: ${f} missing"
     done
     if grep -qvE '^\./([A-Za-z0-9._~@+-]+/?)*$' <<<"${listing}" || grep -qE '(^|/)\.\.(/|$)' <<<"${listing}"; then
@@ -336,7 +336,7 @@ if [[ "${MODE}" == dry-run || "${MODE}" == apply ]]; then
     log "dry run: a real run would now"
     echo "  [plan] unpack site.tar.gz into ${RELEASES}/${ID}"
     echo "  [plan] switch current: releases/${CURRENT_ID} -> releases/${ID} (atomic rename, no Caddy reload)"
-    echo "  [plan] check $(grep -c . "${STAGE}/check-urls.txt" 2>/dev/null || echo 0) new/changed URLs + 9 fixed ones for HTTP 200, security headers on /en/ and a 404"
+    echo "  [plan] check $(grep -c . "${STAGE}/check-urls.txt" 2>/dev/null || echo 0) new/changed URLs + 9 fixed ones for HTTP 200, security headers on / and a 404"
     echo "  [plan] on a failed check: switch back to releases/${CURRENT_ID}, delete releases/${ID}, exit 1"
     echo "  [plan] keep the newest ${KEEP} published releases"
     if [[ ${PROBLEMS} -gt 0 ]]; then

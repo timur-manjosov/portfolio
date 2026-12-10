@@ -149,6 +149,7 @@ for (let i = literals.length - 1; i >= 0; i--) {
 // Placeholders that docs and the Caddy generator use on purpose.
 const PLACEHOLDER_PATHS = [
   "/srv/www/timurmanjosov.com/current",
+  "/srv/www/timurmanjosov.com/data",
   "/srv/fixture-site/",
   "/srv/example.invalid",
 ];

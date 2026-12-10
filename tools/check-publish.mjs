@@ -36,7 +36,7 @@ const expect = (cond, where, msg) => {
   cases++;
   if (!cond) r.fail(where, msg);
 };
-if (!existsSync("dist/de/index.html")) {
+if (!existsSync("dist/writing/index.html")) {
   console.error("✗ publish: dist/ missing, run `npm run build` first");
   process.exit(1);
 }
@@ -94,12 +94,12 @@ const show = (label, p) =>
 try {
   const srcA = release(ids.a);
   const srcB = release(ids.b, (site) => {
-    cpSync(join(site, "de/now"), join(site, "de/neu-im-test"), { recursive: true });
-    const now = join(site, "en/now/index.html");
+    cpSync(join(site, "about"), join(site, "new-in-test"), { recursive: true });
+    const now = join(site, "contact/index.html");
     writeFileSync(now, readFileSync(now, "utf8").replace("</main>", "<p>changed in the test</p></main>"));
   });
-  // Passes every precondition, fails the HTTP check: /de/blog/ is missing.
-  const srcBroken = release(ids.broken, (site) => rmSync(join(site, "de/blog/index.html")));
+  // Passes every precondition, fails the HTTP check: /about/ is missing.
+  const srcBroken = release(ids.broken, (site) => rmSync(join(site, "about/index.html")));
   const srcD = release(ids.d);
   const srcE = release(ids.e);
 
@@ -115,8 +115,8 @@ try {
   expect(current() === `releases/${ids.a}`, "dry run", "current changed");
   expect(!existsSync(join(web, "releases", ids.b)), "dry run", "release unpacked");
   expect(!existsSync(join(web, "releases/HISTORY")), "dry run", "HISTORY written");
-  expect(/new pages \(1\):\s+\/de\/neu-im-test\//.test(p.stdout), "dry run", "new page not listed");
-  expect(/changed pages \(1\):\s+\/en\/now\//.test(p.stdout), "dry run", "changed page not listed");
+  expect(/new pages \(1\):\s+\/new-in-test\//.test(p.stdout), "dry run", "new page not listed");
+  expect(/changed pages \(1\):\s+\/contact\//.test(p.stdout), "dry run", "changed page not listed");
   expect(/Scheduled posts/.test(p.stdout), "dry run", "no section for scheduled posts");
 
   // 2. Publish B.
@@ -124,9 +124,9 @@ try {
   expect(p.status === 0, "publish", `exit ${p.status}: ${out(p)}`);
   expect(current() === `releases/${ids.b}`, "publish", `current is ${current()}`);
   expect(history().join() === [ids.a, ids.b].join(), "publish", `history ${history()}`);
-  // The new page, its Markdown twin (de/now/ is copied with index.md) and the changed /en/now/.
+  // The new page, its Markdown twin (about/ is copied with index.md) and the changed /contact/.
   expect(/3 new or changed URL\(s\) checked/.test(p.stdout), "publish", "changed URLs not checked over HTTP");
-  expect(existsSync(join(web, "current/de/neu-im-test/index.html")), "publish", "new page not served");
+  expect(existsSync(join(web, "current/new-in-test/index.html")), "publish", "new page not served");
 
   // 3. A release that fails the HTTP check: switched back, removed.
   p = publish("--release", srcBroken);
@@ -135,7 +135,7 @@ try {
   expect(current() === `releases/${ids.b}`, "failed check", `current is ${current()}`);
   expect(!existsSync(join(web, "releases", ids.broken)), "failed check", "broken release left behind");
   expect(history().join() === [ids.a, ids.b].join(), "failed check", `history ${history()}`);
-  expect(/\/de\/blog\/: HTTP 404/.test(p.stderr), "failed check", "failure not reported");
+  expect(/\/about\/: HTTP 404/.test(p.stderr), "failed check", "failure not reported");
 
   // 4. Rollback, dry run first.
   p = publish("--rollback", "--dry-run");

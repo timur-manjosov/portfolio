@@ -1,0 +1,89 @@
+---
+/**
+ * The project table (home and /work/): project and one-liner, language,
+ * 26-week sparkline, commits in 26 weeks, last commit; sorted by last
+ * commit. Rows with a project text link to /work/<slug>/, the others to
+ * GitHub. Under 40rem every row becomes a small stacked block (CSS only).
+ * src/scripts/github.ts refreshes the numbers from /data/github.json with
+ * textContent/setAttribute and may append rows for newly tagged repos.
+ */
+import { formatNumber, formatShort, isoDate } from "../lib/format";
+import type { Repo } from "../lib/github-schema";
+import { t } from "../text";
+import Sparkline from "./Sparkline.astro";
+
+export interface Row {
+  repo: Repo;
+  project?: { title: string; summary: string; url: string } | undefined;
+}
+interface Props {
+  rows: Row[];
+  generatedAt: Date;
+  /** Languages of the filter, or null for no filter (src/lib/github-data.ts). */
+  filter?: string[] | null | undefined;
+}
+const { rows, generatedAt, filter = null } = Astro.props;
+---
+
+<div class="work-table" data-work-table data-msg-github={t["work.onGithub"]}>
+  {
+    filter && (
+      <div class="filter" role="group" aria-label={t["work.filter"]} data-filter hidden>
+        <button type="button" class="filter__chip" aria-pressed="true" data-filter-value="">
+          {t["work.all"]}
+        </button>
+        {filter.map((lang) => (
+          <button type="button" class="filter__chip" aria-pressed="false" data-filter-value={lang}>
+            {lang}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  <table class="projects">
+    <caption class="visually-hidden">{t["work.tableCaption"]}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{t["work.colProject"]}</th>
+        <th scope="col">{t["work.colLanguage"]}</th>
+        <th scope="col"><span class="visually-hidden">{t["work.weeklyLabel"]}</span><span aria-hidden="true">{t["work.colActivity"]}</span></th>
+        <th scope="col" class="num">{t["work.colCommits"]}</th>
+        <th scope="col" class="num">{t["work.colLast"]}</th>
+      </tr>
+    </thead>
+    <tbody data-rows>
+      {
+        rows.map(({ repo, project }) => (
+          <tr data-repo={repo.name} data-language={repo.language ?? ""}>
+            <th scope="row" class="projects__name">
+              <a href={project?.url ?? repo.url}>
+                {project?.title ?? repo.name}
+                {!project && <span class="visually-hidden"> {t["work.onGithub"]}</span>}
+              </a>
+              <span class="projects__desc">{project?.summary ?? repo.description}</span>
+            </th>
+            <td class="projects__lang" data-label={t["work.colLanguage"]}>{repo.language ?? "–"}</td>
+            <td class="projects__spark" data-label={t["work.colActivity"]}>
+              <Sparkline weekly={repo.weekly} />
+            </td>
+            <td class="num projects__commits" data-label={t["work.colCommits"]} data-field="commits">
+              {formatNumber(repo.commits)}
+            </td>
+            <td class="num projects__last" data-label={t["work.colLast"]}>
+              <time datetime={isoDate(new Date(repo.last_commit))} data-field="last">
+                {formatShort(new Date(repo.last_commit))}
+              </time>
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <p class="work-table__updated">
+    {t["work.updated"]} <time datetime={generatedAt.toISOString()} data-field="generated">{formatShort(generatedAt)}</time>
+  </p>
+</div>
+
+<script>
+  import "../scripts/github.ts";
+</script>

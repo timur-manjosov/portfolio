@@ -1,85 +1,52 @@
 ---
 /**
- * Footer (R6-D9, finding B16): the site's sections in four short groups
- * (pages, more, feeds and machine-readable files, legal), then one line
- * with the copyright and the no-tracking note.
+ * Footer: "Say hello." (the e-mail address when the private file has one,
+ * the contact page otherwise), the fixed link row (Email, GitHub, PGP, RSS,
+ * Privacy, Imprint, source code; each only if it exists) and the first
+ * characters of Poe's cipher. On /contact/ the row leaves out "Email": the
+ * address is in the page itself, and no link target appears more than twice
+ * on a page (R7).
  */
-import { github, legal } from "../data/site";
-import type { Lang } from "../i18n/ui";
-import { localePath, useTranslations } from "../i18n/utils";
+import { github, legal, person } from "../data/site";
+import { t } from "../text";
+import Email from "./Email.astro";
 
-interface Props {
-  lang: Lang;
-}
-
-const { lang } = Astro.props;
-const t = useTranslations(lang);
-const year = new Date().getUTCFullYear();
-
-const groups: { id: string; title: string; links: { href: string; label: string; rel?: string }[] }[] = [
-  {
-    id: "pages",
-    title: t("footer.pages"),
-    links: [
-      { href: localePath(lang, "about/"), label: t("nav.about") },
-      { href: localePath(lang, "projects/"), label: t("nav.projects") },
-      { href: localePath(lang, "blog/"), label: t("nav.blog") },
-      { href: localePath(lang, "now/"), label: t("nav.now") },
-      { href: localePath(lang, "contact/"), label: t("nav.contact") },
-    ],
-  },
-  {
-    id: "more",
-    title: t("footer.more"),
-    links: [
-      { href: github.url, label: "GitHub", rel: "me" },
-      { href: localePath(lang, "links/"), label: t("nav.links") },
-      { href: localePath(lang, "uses/"), label: t("nav.uses") },
-      { href: localePath(lang, "search/"), label: t("nav.search") },
-      { href: localePath(lang, "blog/archive/"), label: t("blog.archive") },
-    ],
-  },
-  {
-    id: "feeds",
-    title: t("footer.feeds"),
-    links: [
-      { href: localePath(lang, "feed.xml"), label: t("nav.feed") },
-      { href: "/llms.txt", label: "llms.txt" },
-      { href: "/sitemap.xml", label: t("nav.sitemap") },
-    ],
-  },
-  {
-    id: "legal",
-    title: t("footer.legal"),
-    links: [
-      { href: localePath(lang, "privacy/"), label: t("nav.privacy") },
-      ...(legal.imprint ? [{ href: localePath(lang, "imprint/"), label: t("nav.imprint") }] : []),
-      { href: "https://github.com/timur-manjosov/portfolio", label: t("footer.source") },
-    ],
-  },
-];
+const source = "https://github.com/timur-manjosov/portfolio";
+const onContact = Astro.url.pathname === "/contact/";
 ---
 
 <footer class="site-footer">
-  <div class="container container--wide">
-    <nav class="site-footer__grid" aria-label={t("footer.label")}>
+  <div class="container site-footer__inner">
+    <p class="site-footer__hello">
       {
-        groups.map((g) => (
-          <div class="site-footer__group">
-            <h2 id={`footer-${g.id}`}>{g.title}</h2>
-            <ul aria-labelledby={`footer-${g.id}`}>
-              {g.links.map((l) => (
-                <li>
-                  <a href={l.href} rel={l.rel}>
-                    {l.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
+        person.email ? (
+          <Email address={person.email} text={t["footer.hello"]} class="gradient-text footer-hello" />
+        ) : (
+          <a class="gradient-text footer-hello" href="/contact/">
+            {t["footer.hello"]}
+          </a>
+        )
       }
-    </nav>
-    <p class="site-footer__note">© {year} Timur Manjosov · {t("footer.noTracking")}</p>
+    </p>
+    <ul class="site-footer__links">
+      {
+        person.email && !onContact && (
+          <li>
+            <Email address={person.email} text={t["footer.email"]} />
+          </li>
+        )
+      }
+      <li><a href={github.url} rel="me">{t["footer.github"]}</a></li>
+      {person.pgp?.keyUrl && <li><a href={person.pgp.keyUrl}>{t["footer.pgp"]}</a></li>}
+      <li><a href="/feed.xml">{t["footer.rss"]}</a></li>
+      <li><a href="/privacy/">{t["footer.privacy"]}</a></li>
+      {legal.imprint && <li><a href="/imprint/">{t["footer.imprint"]}</a></li>}
+      <li><a href={source}>{t["footer.source"]}</a></li>
+    </ul>
+    <p class="cipher">
+      <span class="cipher__text" role="img" aria-label={t["footer.cipherLabel"]}>{t["footer.cipher"]}</span>
+      <span class="cipher__note" aria-hidden="true">{t["footer.cipherNote"]}</span>
+    </p>
+    <p class="site-footer__note">{t["footer.noTracking"]}</p>
   </div>
 </footer>

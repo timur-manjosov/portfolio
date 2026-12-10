@@ -1,154 +1,122 @@
 /**
- * One registry of every public URL with its language alternates. Used by
- * sitemap.xml, llms.txt and the search index, so they cannot disagree with
- * each other or with the pages' own hreflang links.
+ * One registry of every public URL. Used by sitemap.xml, llms.txt and the
+ * search index, so they cannot disagree with each other or with the pages.
+ * A new page type needs an entry here.
  */
 import { profile } from "../data/site";
-import { LANGS, type Lang, ui } from "../i18n/ui";
-import {
-  allPages,
-  allPosts,
-  allProjects,
-  forListing,
-  isHidden,
-  pageUrl,
-  postUrl,
-  projectUrl,
-} from "./content";
-import { allCategories, categoryUrl, seriesUrl, tagCounts, tagUrl } from "./taxonomy";
+import { TOPICS } from "../data/topics";
+import { t } from "../text";
+import { allPosts, allProjects, isHidden, page, postUrl, projectUrl, topicUrl } from "./content";
 
 export type RouteKind = "home" | "listing" | "page" | "post" | "project";
 
 export interface RouteEntry {
   url: string;
-  lang: Lang;
   kind: RouteKind;
   title: string;
   description: string;
-  alternates: Partial<Record<Lang, string>>;
   lastmod?: Date | undefined;
   noindex?: boolean;
   /** Raw Markdown body, for the search index. */
   body?: string | undefined;
 }
 
-function both(path: (l: Lang) => string): Partial<Record<Lang, string>> {
-  return Object.fromEntries(LANGS.map((l) => [l, path(l)]));
-}
+const newest = (dates: (Date | undefined)[]) => {
+  const ds = dates.filter((d): d is Date => Boolean(d));
+  return ds.length ? new Date(Math.max(...ds.map((d) => d.valueOf()))) : undefined;
+};
 
 export async function allRoutes(): Promise<RouteEntry[]> {
-  const [posts, projects, pages, categories] = await Promise.all([
+  const [posts, projects, about, now, contact, privacy] = await Promise.all([
     allPosts(),
     allProjects(),
-    allPages(),
-    allCategories(),
+    page("about"),
+    page("now"),
+    page("contact"),
+    page("privacy"),
   ]);
-  const newest = (dates: Date[]) =>
-    dates.length ? new Date(Math.max(...dates.map((d) => d.valueOf()))) : undefined;
-  const postDates = posts.map((p) => p.entry.data.updated ?? p.entry.data.date);
-  const projectDates = projects.map((p) => p.entry.data.updated);
-  const routes: RouteEntry[] = [];
-
-  for (const lang of LANGS) {
-    const t = ui[lang];
-    const listing = (path: string, title: string, description: string, lastmod?: Date) =>
-      routes.push({
-        url: `/${lang}/${path}`,
-        lang,
-        kind: path === "" ? "home" : "listing",
-        title,
-        description,
-        alternates: both((l) => `/${l}/${path}`),
-        lastmod,
-      });
-    listing("", t["site.title"], profile.summary[lang], newest([...postDates, ...projectDates]));
-    listing("projects/", t["projects.title"], t["projects.description"], newest(projectDates));
-    listing("blog/", t["blog.title"], t["blog.description"], newest(postDates));
-    listing("blog/archive/", t["blog.archive"], t["blog.archiveDescription"], newest(postDates));
-    listing("blog/tags/", t["blog.allTags"], t["blog.description"], newest(postDates));
-    listing("links/", t["links.title"], t["links.description"]);
-    listing("search/", t["search.title"], t["search.description"]);
-    for (const c of categories) {
-      const inCat = posts.filter((p) => p.entry.data.category.id === c.id);
-      routes.push({
-        url: categoryUrl(lang, c.id),
-        lang,
-        kind: "listing",
-        title: c.data.label[lang],
-        description: c.data.description[lang],
-        alternates: both((l) => categoryUrl(l, c.id)),
-        lastmod: newest(inCat.map((p) => p.entry.data.updated ?? p.entry.data.date)),
-      });
-    }
-    const listed = forListing(posts, lang);
-    for (const tag of tagCounts(listed)) {
-      routes.push({
-        url: tagUrl(lang, tag.tag),
-        lang,
-        kind: "listing",
-        title: `#${tag.tag}`,
-        description: `${t["blog.postsTagged"]} #${tag.tag} · Blog · ${t["site.title"]}`,
-        alternates: { [lang]: tagUrl(lang, tag.tag) },
-      });
-    }
-    const seriesNames = new Set(
-      posts.filter((p) => p.lang === lang && p.entry.data.series).map((p) => p.entry.data.series as string),
-    );
-    for (const name of seriesNames) {
-      routes.push({
-        url: seriesUrl(lang, name),
-        lang,
-        kind: "listing",
-        title: name,
-        description: `${t["blog.postsInSeries"]}: ${name} · Blog · ${t["site.title"]}`,
-        alternates: { [lang]: seriesUrl(lang, name) },
-      });
-    }
-  }
-
-  const alternatesOf = <T extends { lang: Lang; key: string }>(
-    items: T[],
-    item: T,
-    url: (i: T) => string,
-  ): Partial<Record<Lang, string>> =>
-    Object.fromEntries(items.filter((i) => i.key === item.key).map((i) => [i.lang, url(i)]));
-
-  for (const p of pages) {
+  const postDates = posts.filter((p) => !isHidden(p)).map((p) => p.data.updated ?? p.data.date);
+  const projectDates = projects.map((p) => p.data.updated);
+  const routes: RouteEntry[] = [
+    {
+      url: "/",
+      kind: "home",
+      title: t["site.homeTitle"],
+      description: profile.summary,
+      lastmod: newest([...postDates, ...projectDates, now?.data.updated]),
+    },
+    {
+      url: "/work/",
+      kind: "listing",
+      title: t["work.pageTitle"],
+      description: t["work.description"],
+      lastmod: newest(projectDates),
+    },
+    {
+      url: "/writing/",
+      kind: "listing",
+      title: t["writing.pageTitle"],
+      description: t["writing.description"],
+      lastmod: newest(postDates),
+    },
+  ];
+  for (const topic of TOPICS) {
+    const inTopic = posts.filter((p) => p.data.topic === topic.id && !isHidden(p));
     routes.push({
-      url: pageUrl(p),
-      lang: p.lang,
-      kind: "page",
-      title: p.entry.data.title,
-      description: p.entry.data.description,
-      alternates: alternatesOf(pages, p, pageUrl),
-      lastmod: p.entry.data.updated,
-      noindex: p.entry.data.noindex,
-      body: p.entry.body,
+      url: topicUrl(topic.id),
+      kind: "listing",
+      title: `${topic.label} · ${t["writing.pageTitle"]}`,
+      description: topic.description,
+      lastmod: newest(inTopic.map((p) => p.data.updated ?? p.data.date)),
     });
   }
+  if (about)
+    routes.push({
+      url: "/about/",
+      kind: "page",
+      title: about.data.title,
+      description: about.data.description,
+      lastmod: newest([about.data.updated, now?.data.updated]),
+      body: `${about.body ?? ""}\n\n${now?.body ?? ""}`,
+    });
+  if (contact)
+    routes.push({
+      url: "/contact/",
+      kind: "page",
+      title: contact.data.title,
+      description: contact.data.description,
+      lastmod: contact.data.updated,
+      body: contact.body,
+    });
+  if (privacy)
+    routes.push({
+      url: "/privacy/",
+      kind: "page",
+      title: privacy.data.title,
+      description: privacy.data.description,
+      lastmod: privacy.data.updated,
+      body: privacy.body,
+    });
   for (const p of projects) {
     routes.push({
       url: projectUrl(p),
-      lang: p.lang,
       kind: "project",
-      title: p.entry.data.title,
-      description: p.entry.data.summary,
-      alternates: alternatesOf(projects, p, projectUrl),
-      lastmod: p.entry.data.updated,
-      body: p.entry.body,
+      title: p.data.title,
+      description: p.data.summary,
+      lastmod: p.data.updated,
+      noindex: p.data.draft,
+      body: p.body,
     });
   }
   for (const p of posts) {
     routes.push({
       url: postUrl(p),
-      lang: p.lang,
       kind: "post",
-      title: p.entry.data.title,
-      description: p.entry.data.description,
-      alternates: alternatesOf(posts, p, postUrl),
-      lastmod: p.entry.data.updated ?? p.entry.data.date,
+      title: p.data.title,
+      description: p.data.description,
+      lastmod: p.data.updated ?? p.data.date,
       noindex: isHidden(p),
-      body: p.entry.body,
+      body: p.body,
     });
   }
   return routes;

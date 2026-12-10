@@ -14,9 +14,8 @@
  *    `section.sources` so it can be set apart (smaller, hanging indents).
  *    Its list items become the post's JSON-LD `citation` (text + first link).
  *
- * The language of a file comes from its path (src/content/<c>/<lang>/…).
  */
-import { type Lang, ui } from "../i18n/ui";
+import { t } from "../text";
 
 interface HastNode {
   type: string;
@@ -38,11 +37,6 @@ function text(node: HastNode): string {
 
 function isElement(node: HastNode | undefined, tag?: string): boolean {
   return Boolean(node && node.type === "element" && (!tag || node.tagName === tag));
-}
-
-function langOf(path: string | undefined): Lang {
-  const m = (path ?? "").match(/[\\/](de|en)[\\/][^\\/]+$/);
-  return m?.[1] === "de" ? "de" : "en";
 }
 
 /** Natural width of a table in rem: per column the longest cell (≈ 0.5 rem
@@ -166,13 +160,13 @@ function matrixHeaders(table: HastNode): void {
 
 let tableCounter = 0;
 
-function tables(parent: HastNode, lang: Lang): void {
+function tables(parent: HastNode): void {
   const children = parent.children ?? [];
   for (let i = 0; i < children.length; i++) {
     const node = children[i];
     if (!node || !isElement(node)) continue;
     if (node.tagName !== "table") {
-      tables(node, lang);
+      tables(node);
       continue;
     }
     // Find the previous element sibling (skip whitespace text).
@@ -207,7 +201,7 @@ function tables(parent: HastNode, lang: Lang): void {
             type: "element",
             tagName: "p",
             properties: { className: ["table-hint"], ariaHidden: "true" },
-            children: [{ type: "text", value: ui[lang]["blog.tableHint"] }],
+            children: [{ type: "text", value: t["article.tableHint"] }],
           },
         ]
       : [];
@@ -352,10 +346,9 @@ interface VFile {
 
 export default function rehypeArticle() {
   return (tree: HastNode, file: VFile) => {
-    const lang = langOf(file.path ?? file.history?.at(-1));
     tableCounter = 0;
     keepIdentifiers(tree);
-    tables(tree, lang);
+    tables(tree);
     codeBlocks(tree);
     const citations = sources(tree);
     // Exposed to the page as remarkPluginFrontmatter.tocLabels (Toc.astro)

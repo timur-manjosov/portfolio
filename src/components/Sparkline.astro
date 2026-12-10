@@ -1,0 +1,24 @@
+---
+/** A repository's commits per week as a small line (decorative: the numbers are in the same table row). */
+import { linePath, scale } from "../lib/github-schema";
+
+interface Props {
+  weekly: number[];
+}
+const { weekly } = Astro.props;
+const W = 104;
+const H = 28;
+const d = linePath(scale(weekly, W, H, 2));
+---
+
+<svg
+  class="spark"
+  viewBox={`0 0 ${W} ${H}`}
+  width={W}
+  height={H}
+  preserveAspectRatio="none"
+  aria-hidden="true"
+  focusable="false"
+>
+  <path class="spark__line" d={d} data-spark></path>
+</svg>

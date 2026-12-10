@@ -1,0 +1,77 @@
+---
+import { render } from "astro:content";
+import Mark from "../components/Mark.astro";
+import { aboutExtra, person, profile } from "../data/site";
+import Base from "../layouts/Base.astro";
+import { page } from "../lib/content";
+import { formatDate, isoDate } from "../lib/format";
+import { renderPrivateMarkdown } from "../lib/private-markdown";
+import { PERSON_ID } from "../lib/seo";
+import { t } from "../text";
+
+const about = await page("about");
+const now = await page("now");
+if (!about) throw new Error("src/content/pages/about.md is missing");
+const { Content } = await render(about);
+const Now = now ? (await render(now)).Content : null;
+const extraHtml = aboutExtra ? await renderPrivateMarkdown(aboutExtra) : null;
+const updated = [about.data.updated, now?.data.updated].filter((d): d is Date => Boolean(d));
+const modified = updated.length ? new Date(Math.max(...updated.map((d) => d.valueOf()))) : undefined;
+---
+
+<Base
+  title={about.data.title}
+  description={about.data.description}
+  section="about"
+  pageType="ProfilePage"
+  mainEntity={PERSON_ID}
+  markdownTwin
+  dateModified={modified ? isoDate(modified) : undefined}
+>
+  <article class="container page about">
+    <header class="page-head">
+      <Mark text="03 / about" />
+      <h1 class="page-title">{about.data.title}</h1>
+      <p class="page-lead">{profile.role}.</p>
+    </header>
+    <div class="about__grid">
+      <div class="prose">
+        <Content />
+        {extraHtml && <Fragment set:html={extraHtml} />}
+      </div>
+      <aside class="about__facts" aria-labelledby="facts-title">
+        <h2 id="facts-title" class="visually-hidden">{t["about.facts"]}</h2>
+        <dl class="facts">
+          <div>
+            <dt>{t["about.study"]}</dt>
+            <dd>{profile.study}, {person.university.name}</dd>
+          </div>
+          <div>
+            <dt>{t["about.focus"]}</dt>
+            <dd>{profile.focus}</dd>
+          </div>
+          <div>
+            <dt>{t["about.languages"]}</dt>
+            <dd>{person.programmingLanguages.join(", ")}</dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+    {
+      now && Now && (
+        <section class="card now" id="now" aria-labelledby="now-heading">
+          <p class="mark" aria-hidden="true">now</p>
+          <h2 id="now-heading" class="now__title">{t["now.title"]}</h2>
+          {now.data.updated && (
+            <p class="now__date">
+              {t["now.updated"]} <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time>
+            </p>
+          )}
+          <div class="prose">
+            <Now />
+          </div>
+        </section>
+      )
+    }
+  </article>
+</Base>

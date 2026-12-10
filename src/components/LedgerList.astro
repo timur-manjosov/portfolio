@@ -1,0 +1,63 @@
+---
+/**
+ * Articles as ledger blocks, newest first, chained down to the genesis
+ * line: number, short hash, date, topic, title and description. Drafts and
+ * scheduled articles (draft builds only) are not in the chain and show
+ * their state instead of a hash.
+ */
+import { topicOf } from "../data/topics";
+import type { Post } from "../lib/content";
+import { isHidden, postUrl } from "../lib/content";
+import { formatShort, isoDate } from "../lib/format";
+import { type Block, short } from "../lib/ledger";
+import { t } from "../text";
+
+interface Props {
+  posts: Post[];
+  blocks: Block[];
+  /** Show the genesis line at the end (only when the list reaches back to it). */
+  genesis?: boolean;
+  headingLevel?: 2 | 3;
+}
+const { posts, blocks, genesis = true, headingLevel = 2 } = Astro.props;
+const bySlug = new Map(blocks.map((b) => [b.slug, b]));
+const H = headingLevel === 2 ? "h2" : "h3";
+---
+
+<ol class="ledger" reversed>
+  {
+    posts.map((p) => {
+      const b = bySlug.get(p.slug);
+      const topic = topicOf(p.data.topic);
+      return (
+        <li class="block">
+          <p class="block__meta">
+            <span class="block__no">{b ? `#${String(b.index + 1).padStart(2, "0")}` : "#––"}</span>
+            {b ? (
+              <span class="block__hash" title={b.hash}>
+                <span class="visually-hidden">{t["proof.hash"]} </span>
+                {short(b.hash)}
+              </span>
+            ) : (
+              <span class="block__hash block__hash--none">
+                {p.data.draft ? t["article.draft"] : isHidden(p) ? t["article.scheduled"] : "–"}
+              </span>
+            )}
+            <time datetime={isoDate(p.data.date)}>{formatShort(p.data.date)}</time>
+            <span class="block__topic">{topic.label}</span>
+          </p>
+          <H class="block__title">
+            <a href={postUrl(p)}>{p.data.title}</a>
+          </H>
+          <p class="block__desc">{p.data.description}</p>
+          {b && (
+            <p class="block__prev" aria-hidden="true">
+              prev {short(b.prev)}
+            </p>
+          )}
+        </li>
+      );
+    })
+  }
+</ol>
+{genesis && <p class="ledger__genesis" aria-hidden="true">{t["writing.genesis"]}</p>}

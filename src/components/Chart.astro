@@ -1,0 +1,71 @@
+---
+import { formatNumber, formatShort } from "../lib/format";
+/**
+ * Cumulative commit chart (one series), 26 weeks. The figure has a text
+ * alternative (title, desc with start, end and total) and the numbers it
+ * draws are in the table next to it. The line draws in once when it comes
+ * into view (src/scripts/reveal.ts sets data-draw; CSS only animates inside
+ * prefers-reduced-motion: no-preference). Without JS it is simply drawn.
+ */
+import { areaPath, cumulative, linePath, scale } from "../lib/github-schema";
+import { t } from "../text";
+
+interface Props {
+  weekly: number[];
+  /** End of the window (generated_at). */
+  end: Date;
+  id: string;
+  title: string;
+  size?: "large" | "small";
+}
+const { weekly, end, id, title, size = "large" } = Astro.props;
+const W = 1000;
+const H = size === "large" ? 300 : 200;
+const series = cumulative(weekly);
+const total = series.at(-1) ?? 0;
+const pts = scale(series, W, H, 4);
+const start = new Date(end.valueOf() - 26 * 7 * 24 * 3600 * 1000);
+const desc = `${formatNumber(total)} ${t["work.commits"]}, ${formatShort(start)} – ${formatShort(end)}.`;
+const ticks = [0, 0.5, 1].map((f) => Math.round(total * f));
+---
+
+<figure class:list={["chart", `chart--${size}`]} data-chart={id}>
+  <div class="chart__frame">
+    <ol class="chart__y" aria-hidden="true">
+      {ticks.reverse().map((n) => <li>{formatNumber(n)}</li>)}
+    </ol>
+    <svg
+      class="chart__svg"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-labelledby={`${id}-title ${id}-desc`}
+      focusable="false"
+    >
+      <title id={`${id}-title`}>{title}</title>
+      <desc id={`${id}-desc`}>{desc}</desc>
+      <defs>
+        <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="chart__fill-top"></stop>
+          <stop offset="1" class="chart__fill-bottom"></stop>
+        </linearGradient>
+        <linearGradient id={`${id}-stroke`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" class="chart__stroke-a"></stop>
+          <stop offset="1" class="chart__stroke-b"></stop>
+        </linearGradient>
+      </defs>
+      <line class="chart__grid" x1="0" x2={W} y1={H / 2} y2={H / 2}></line>
+      <line class="chart__grid" x1="0" x2={W} y1={H - 1} y2={H - 1}></line>
+      <path class="chart__area" d={areaPath(pts, H)} fill={`url(#${id}-fill)`} data-chart-area></path>
+      <path
+        class="chart__line"
+        d={linePath(pts)}
+        stroke={`url(#${id}-stroke)`}
+        pathLength="1"
+        data-chart-line></path>
+    </svg>
+  </div>
+  <figcaption class="chart__axis" aria-hidden="true">
+    <span>{formatShort(start)}</span><span>{formatShort(end)}</span>
+  </figcaption>
+</figure>

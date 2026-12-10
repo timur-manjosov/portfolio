@@ -1,7 +1,7 @@
 // AI-facing artefacts (brief R6 §2.5 B), on the production build dist/:
 //
 //  1. llms.txt has the llmstxt.org shape: one H1 with the name, the summary
-//     blockquote (= the English home description), free text without
+//     blockquote (= the home description), free text without
 //     headings, H2 sections of "- [name](url): sentence" entries, "Optional"
 //     last; every link exists in the build; every public post is listed.
 //  2. llms-full.txt: every public post once (title + URL), nothing else
@@ -64,14 +64,10 @@ const fileOf = (url) => {
 // Public posts from the sources (same rule as the build).
 const today = resolveBuildDay();
 const allPosts = [];
-for (const lang of ["de", "en"]) {
-  for (const f of readdirSync(`src/content/blog/${lang}`).filter((n) => n.endsWith(".md"))) {
-    const fm = parseYaml(
-      readFileSync(`src/content/blog/${lang}/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1],
-    );
-    const date = fm.date instanceof Date ? fm.date : new Date(fm.date);
-    allPosts.push({ lang, slug: f.slice(0, -3), url: `/${lang}/blog/${f.slice(0, -3)}/`, ...fm, date });
-  }
+for (const f of readdirSync("src/content/blog").filter((n) => n.endsWith(".md"))) {
+  const fm = parseYaml(readFileSync(`src/content/blog/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1]);
+  const date = fm.date instanceof Date ? fm.date : new Date(fm.date);
+  allPosts.push({ slug: f.slice(0, -3), url: `/writing/${f.slice(0, -3)}/`, ...fm, date });
 }
 const publicPosts = allPosts.filter((p) => !p.draft && !isScheduled(p.date, today));
 
@@ -79,12 +75,11 @@ const publicPosts = allPosts.filter((p) => !p.draft && !isScheduled(p.date, toda
 {
   const llms = read(join(D, "llms.txt"));
   const lines = llms.split("\n");
-  const enHome =
-    read(join(D, "en/index.html")).match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "";
+  const home = read(join(D, "index.html")).match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "";
   expect(lines[0] === "# Timur Manjosov", "llms.txt", "first line is not the H1 with the name");
   expect(lines.filter((l) => /^# /.test(l)).length === 1, "llms.txt", "more than one H1");
   const quote = lines.find((l) => l.startsWith("> "));
-  expect(quote === `> ${decode(enHome)}`, "llms.txt", "blockquote ≠ the English home description");
+  expect(quote === `> ${decode(home)}`, "llms.txt", "blockquote ≠ the home description");
   const h2 = lines.filter((l) => /^## /.test(l));
   expect(h2.length >= 3, "llms.txt", "fewer than three H2 sections");
   expect(h2.at(-1) === "## Optional", "llms.txt", "the last section is not ## Optional");
@@ -124,18 +119,23 @@ const publicPosts = allPosts.filter((p) => !p.draft && !isScheduled(p.date, toda
 }
 
 // ---- 3. Markdown twins --------------------------------------------------
-/** Inner HTML of the first <div class="prose"> (balanced over nested divs). */
+/** Inner HTML of every <div class="prose …"> (balanced over nested divs), joined. */
 function prose(html) {
-  const start = html.indexOf('<div class="prose">');
-  if (start < 0) return "";
-  const re = /<\/?div\b[^>]*>/g;
-  re.lastIndex = start;
-  let depth = 0;
-  for (let m = re.exec(html); m; m = re.exec(html)) {
-    depth += m[0].startsWith("</") ? -1 : 1;
-    if (depth === 0) return html.slice(start, m.index);
+  const parts = [];
+  for (const open of html.matchAll(/<div class="prose\b[^"]*"[^>]*>/g)) {
+    const start = open.index;
+    const re = /<\/?div\b[^>]*>/g;
+    re.lastIndex = start;
+    let depth = 0;
+    for (let m = re.exec(html); m; m = re.exec(html)) {
+      depth += m[0].startsWith("</") ? -1 : 1;
+      if (depth === 0) {
+        parts.push(html.slice(start, m.index));
+        break;
+      }
+    }
   }
-  return "";
+  return parts.join(" ");
 }
 /** Words after one normalisation for both sides: punctuation and hyphens split. */
 const PUNCT = /[-–—_/{}()[\]\\^$*#>|`~,.;:!?"„“”‚‘’'=+<]/g;

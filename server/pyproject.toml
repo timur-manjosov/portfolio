@@ -1,0 +1,23 @@
+# Lint and type settings for the Python parts of the repository
+# (server/, tools/*.py). `npm run check:python` runs ruff, mypy --strict
+# and pytest with these settings.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "N", "D", "ANN", "RUF", "SIM", "PL"]
+ignore = ["D203", "D213", "PLR2004", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "S101", "D105", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "D", "ANN", "PLR"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

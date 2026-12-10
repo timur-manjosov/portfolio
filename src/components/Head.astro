@@ -5,10 +5,9 @@
  * wrong theme); all other JS is deferred module code bundled by Astro.
  */
 import interWoff2 from "../assets/fonts/inter-variable-latin.woff2?url";
+import monoWoff2 from "../assets/fonts/jetbrains-mono-latin-variable.woff2?url";
+import mathWoff2 from "../assets/fonts/stix-two-math.woff2?url";
 import stixTextWoff2 from "../assets/fonts/stix-two-text-latin-normal.woff2?url";
-import type { Lang } from "../i18n/ui";
-import { LANGS } from "../i18n/ui";
-import { ogLocale } from "../i18n/utils";
 import { absolute, type JsonLdNode, serializeJsonLd } from "../lib/seo";
 import "../styles/global.css";
 
@@ -18,52 +17,39 @@ export interface Feed {
 }
 
 interface Props {
-  lang: Lang;
+  /** Preload STIX Two Math (pages with formulas only: 104 KB). */
+  math?: boolean | undefined;
   fullTitle: string;
   description: string;
-  alternates?: Partial<Record<Lang, string>> | undefined;
-  xDefault?: string | undefined;
   ogType?: "website" | "article" | undefined;
   ogImage?: string | undefined;
   jsonLd: JsonLdNode[];
   noindex?: boolean | undefined;
   feeds?: Feed[] | undefined;
-  article?: { published: Date; modified?: Date | undefined; tags?: string[]; section?: string } | undefined;
+  article?: { published: Date; modified?: Date | undefined; section?: string } | undefined;
   /** Path of the page's Markdown twin, if it has one. */
   markdownTwin?: string | undefined;
   /** Text of the page-specific Open Graph image (its title); default: the site name. */
   ogImageAlt?: string | undefined;
-  serif?: boolean | undefined;
 }
 
 const {
-  lang,
   fullTitle,
   description,
-  alternates = {},
-  xDefault,
   ogType = "website",
   ogImage = "/images/og-default.png",
   jsonLd,
   noindex = false,
   feeds = [],
   article,
-  serif = false,
   ogImageAlt = "Timur Manjosov",
   markdownTwin,
+  math = false,
 } = Astro.props;
 
-// noindex pages (404s, draft previews) get no canonical: the 404 pages are
-// served under arbitrary URLs, and a canonical would point at a URL that
-// does not exist.
+// noindex pages (404, draft previews) get no canonical: the 404 page is
+// served under arbitrary URLs.
 const canonical = noindex ? undefined : absolute(Astro.url.pathname);
-const altEntries = LANGS.flatMap((l) => {
-  const href = alternates[l];
-  return href ? [{ lang: l, href: absolute(href) }] : [];
-});
-// hreflang only makes sense when at least two language versions exist.
-const showAlternates = altEntries.length > 1;
-const otherLocales = LANGS.filter((l) => l !== lang && alternates[l]).map((l) => ogLocale[l]);
 ---
 
 <meta charset="utf-8" />
@@ -73,19 +59,13 @@ const otherLocales = LANGS.filter((l) => l !== lang && alternates[l]).map((l) =>
 <meta name="description" content={description} />
 {canonical && <link rel="canonical" href={canonical} />}
 {noindex && <meta name="robots" content="noindex" />}
-{
-  showAlternates &&
-    altEntries.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)
-}
-{showAlternates && xDefault && <link rel="alternate" hreflang="x-default" href={absolute(xDefault)} />}
 {feeds.map((f) => <link rel="alternate" type="application/rss+xml" title={f.title} href={f.href} />)}
-{/* Markdown version of this page and the llms.txt that covers it (llmstxt.org). */}
 {markdownTwin && <link rel="alternate" type="text/markdown" title="Markdown" href={markdownTwin} />}
 {!noindex && <link rel="describedby" href="/llms.txt" />}
 <meta name="color-scheme" content="light dark" />
-{/* Browser chrome in the page colour of each scheme (tokens.css --color-bg). */}
-<meta name="theme-color" content="#f9f9ff" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0e0d16" media="(prefers-color-scheme: dark)" />
+{/* Browser chrome in the page colour of each scheme (tokens.css --bg). */}
+<meta name="theme-color" content="#faf8f2" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b0a07" media="(prefers-color-scheme: dark)" />
 <meta name="author" content="Timur Manjosov" />
 
 <meta property="og:type" content={ogType} />
@@ -93,8 +73,7 @@ const otherLocales = LANGS.filter((l) => l !== lang && alternates[l]).map((l) =>
 <meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={description} />
 {canonical && <meta property="og:url" content={canonical} />}
-<meta property="og:locale" content={ogLocale[lang]} />
-{otherLocales.map((l) => <meta property="og:locale:alternate" content={l} />)}
+<meta property="og:locale" content="en_GB" />
 <meta property="og:image" content={absolute(ogImage)} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -110,7 +89,6 @@ const otherLocales = LANGS.filter((l) => l !== lang && alternates[l]).map((l) =>
       <meta property="article:modified_time" content={(article.modified ?? article.published).toISOString()} />
       <meta property="article:author" content="Timur Manjosov" />
       {article.section && <meta property="article:section" content={article.section} />}
-      {(article.tags ?? []).map((t) => <meta property="article:tag" content={t} />)}
     </>
   )
 }
@@ -121,7 +99,11 @@ const otherLocales = LANGS.filter((l) => l !== lang && alternates[l]).map((l) =>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="preload" href={interWoff2} as="font" type="font/woff2" crossorigin />
-{serif && <link rel="preload" href={stixTextWoff2} as="font" type="font/woff2" crossorigin />}
+<link rel="preload" href={stixTextWoff2} as="font" type="font/woff2" crossorigin />
+{/* The marks, numbers and hashes of every page are set in JetBrains Mono:
+    preloaded so it never swaps in after the first paint (CLS 0). */}
+<link rel="preload" href={monoWoff2} as="font" type="font/woff2" crossorigin />
+{math && <link rel="preload" href={mathWoff2} as="font" type="font/woff2" crossorigin />}
 <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 
 <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />

@@ -1,0 +1,51 @@
+---
+import { render } from "astro:content";
+import Email from "../components/Email.astro";
+import Mark from "../components/Mark.astro";
+import { legal } from "../data/site";
+import Base from "../layouts/Base.astro";
+import { page } from "../lib/content";
+import { formatDate, isoDate } from "../lib/format";
+import { t } from "../text";
+
+const privacy = await page("privacy");
+if (!privacy) throw new Error("src/content/pages/privacy.md is missing");
+const { Content } = await render(privacy);
+const c = legal.controller;
+---
+
+<Base
+  title={privacy.data.title}
+  description={privacy.data.description}
+  dateModified={privacy.data.updated ? isoDate(privacy.data.updated) : undefined}
+>
+  <article class="container page">
+    <header class="page-head">
+      <Mark text="privacy" />
+      <h1 class="page-title">{privacy.data.title}</h1>
+      {
+        privacy.data.updated && (
+          <p class="meta">
+            {t["article.updated"]} <time datetime={isoDate(privacy.data.updated)}>{formatDate(privacy.data.updated)}</time>
+          </p>
+        )
+      }
+    </header>
+    {
+      c && (
+        <section class="prose privacy-controller" aria-labelledby="controller">
+          <h2 id="controller">{t["privacy.controller"]}</h2>
+          <p>{t["privacy.controllerText"]}</p>
+          <p>
+            {c.name}
+            <br />
+            {t["contact.email"]}: <Email address={c.email} />
+          </p>
+        </section>
+      )
+    }
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</Base>

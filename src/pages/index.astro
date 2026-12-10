@@ -1,46 +1,106 @@
 ---
-/**
- * "/" — never a language selection page.
- *
- * Production: Caddy redirects "/" (302) to /de/ or /en/ by the first
- * Accept-Language entry before this file is ever read
- * (deploy/site-config.json → languageDoor, docs/DECISIONS.md R2-D2).
- *
- * Fallback (dev server, preview, server rule missing): the blocking external
- * script /lang-redirect.js applies the same rule to navigator.languages and
- * replaces the address. Only without JavaScript does a visitor see this
- * page, and then only two plain links inside <noscript>.
- *
- * This URL stays the hreflang x-default of the home pages.
- */
-import Head from "../components/Head.astro";
+import Chart from "../components/Chart.astro";
+import Curve from "../components/Curve.astro";
+import LedgerList from "../components/LedgerList.astro";
+import Mark from "../components/Mark.astro";
+import WorkTable, { type Row } from "../components/WorkTable.astro";
 import { profile } from "../data/site";
-import { globalGraph } from "../lib/seo";
+import Base from "../layouts/Base.astro";
+import { allPosts, allProjects, isHidden, page, projectUrl } from "../lib/content";
+import { formatDate, formatNumber, isoDate } from "../lib/format";
+import { githubData, repoName } from "../lib/github-data";
+import { totalWeekly } from "../lib/github-schema";
+import { ledger } from "../lib/ledger";
+import { PERSON_ID } from "../lib/seo";
+import { t } from "../text";
 
-const alternates = { de: "/de/", en: "/en/" };
+const data = githubData();
+const projects = await allProjects();
+const rows: Row[] = data.repos.map((repo) => {
+  const p = projects.find((x) => repoName(x.data.repo) === repo.name);
+  return {
+    repo,
+    project: p ? { title: p.data.title, summary: p.data.summary, url: projectUrl(p) } : undefined,
+  };
+});
+const total = data.repos.reduce((a, r) => a + r.commits, 0);
+const generated = new Date(data.generated_at);
+const posts = (await allPosts()).filter((p) => !isHidden(p)).slice(0, 3);
+const blocks = await ledger();
+const now = await page("now");
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <script is:inline src="/lang-redirect.js"></script>
-    <Head
-      lang="en"
-      fullTitle="Timur Manjosov"
-      description={profile.summary.en}
-      alternates={alternates}
-      xDefault="/"
-      jsonLd={globalGraph("en")}
-    />
-  </head>
-  <body>
-    <noscript>
-      <main id="main" class="container door">
-        <h1>Timur Manjosov</h1>
-        <p class="door__links">
-          <a href="/de/" hreflang="de" lang="de">Deutsch</a> · <a href="/en/" hreflang="en">English</a>
-        </p>
-      </main>
-    </noscript>
-  </body>
-</html>
+<Base description={profile.summary} section="home" pageType="ProfilePage" mainEntity={PERSON_ID}>
+  <section class="hero container" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="eyebrow">{t["hero.eyebrow"]}</p>
+      <h1 id="hero-title" class="hero__title" data-decrypt>
+        {t["hero.titleStart"]} <span class="gradient-text">{t["hero.titleEnd"]}</span>
+      </h1>
+      <p class="hero__lead">{t["hero.lead"]}</p>
+      <p class="hero__actions">
+        <a class="btn btn--gold" href="#work">{t["hero.work"]}</a>
+        <a class="btn btn--outline" href="#writing">{t["hero.writing"]}</a>
+      </p>
+    </div>
+    <Curve />
+  </section>
+
+  <section class="section container" id="work" aria-labelledby="work-title">
+    <header class="section-head">
+      <Mark text={t["work.mark"]} />
+      <h2 id="work-title" class="section-title">{t["work.title"]}</h2>
+    </header>
+    <dl class="metrics">
+      <div class="metric">
+        <dt>{t["work.commits"]}</dt>
+        <dd class="metric__value gradient-text" data-metric="commits">{formatNumber(total)}</dd>
+      </div>
+      <div class="metric">
+        <dt>{t["work.projects"]}</dt>
+        <dd class="metric__value gradient-text" data-metric="projects">{formatNumber(data.repos.length)}</dd>
+      </div>
+    </dl>
+    <Chart weekly={totalWeekly(data.repos)} end={generated} id="chart-all" title={t["work.chartLabel"]} />
+    <WorkTable rows={rows} generatedAt={generated} />
+    <p class="section-more"><a href="/work/">{t["work.more"]}</a></p>
+  </section>
+
+  <section class="section container" id="writing" aria-labelledby="writing-title">
+    <header class="section-head">
+      <Mark text={t["writing.mark"]} />
+      <h2 id="writing-title" class="section-title">{t["writing.title"]}</h2>
+      <p class="section-lead">{t["writing.lead"]}</p>
+    </header>
+    <LedgerList posts={posts} blocks={blocks} genesis={posts.length >= blocks.length} headingLevel={3} />
+    <p class="section-more"><a href="/writing/">{t["writing.allByTopic"]}</a></p>
+  </section>
+
+  <section class="section container about-teaser" id="about" aria-labelledby="about-title">
+    <header class="section-head">
+      <Mark text={t["about.mark"]} />
+      <h2 id="about-title" class="section-title">{t["about.title"]}</h2>
+    </header>
+    <div class="about-teaser__grid">
+      <p class="about-teaser__line">{t["about.line"]} <a href="/about/">{t["about.more"]}</a></p>
+      {
+        now && (
+          <aside class="card now-card" aria-labelledby="now-title">
+            <p class="mark" aria-hidden="true">now</p>
+            <h3 id="now-title" class="now-card__title">{t["now.title"]}</h3>
+            <p>{now.data.summary}</p>
+            {now.data.updated && (
+              <p class="now-card__date">
+                {t["now.updated"]} <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time>
+              </p>
+            )}
+          </aside>
+        )
+      }
+    </div>
+  </section>
+</Base>
+
+<script>
+  import "../scripts/decrypt.ts";
+</script>

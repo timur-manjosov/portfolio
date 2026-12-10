@@ -10,19 +10,11 @@
 import { execFileSync } from "node:child_process";
 import { reporter } from "./lib.mjs";
 
-const EXCEPTIONS = [
-  {
-    ghsa: "GHSA-fc5q-39xc-vjpf",
-    pkg: "picomatch",
-    range: "<=4.0.7",
-    lastVulnerable: "4.0.7",
-    why:
-      "ReDoS when an attacker controls both the glob pattern and the matched string; " +
-      "here picomatch only matches the repository's own globs against its own file paths " +
-      "(Astro content loaders, Vite, tinyglobby) at build time. No patched version exists " +
-      "(advisory 2026-10-19, updated 2026-11-17).",
-  },
-];
+// Empty since R7: the picomatch advisory GHSA-fc5q-39xc-vjpf is no longer
+// reported (fixed upstream), and css-what <8.1.0 (via svgo) is pinned past
+// its advisories by an `overrides` entry in package.json (R7). Add an entry
+// only under the rules above.
+const EXCEPTIONS = [];
 const BLOCKING = new Set(["moderate", "high", "critical"]);
 
 /** Problems and notes for one `npm audit --json` report. */

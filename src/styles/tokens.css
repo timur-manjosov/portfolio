@@ -1,34 +1,32 @@
 /*
- * Design tokens. Custom properties only, no component rules, so another
- * project (e.g. a microsite) can reuse this file on its own.
+ * Design tokens of the Gold-Bug design (R7, docs/DECISIONS.md R7-D3).
+ * Custom properties and @font-face only, no component rules.
  *
- * Revision 2 (docs/DECISIONS.md R2-D4): two accents, violet (primary) and
- * teal (secondary), on a cool neutral scale. Every colour is a plain hex
- * value, including the tints behind the hero and the stops of the gradient
- * text, so tools/check-contrast.mjs can compute every text/background pair,
- * gradients sampled at their worst point (WCAG 2.2 AA, docs/VERIFICATION.md).
- * The two dark palettes (OS preference and explicit choice) must stay
- * identical; the check enforces that.
+ * Two palettes: "vault" (dark) and "paper" (light). Default is the OS
+ * preference; the theme switch stores an explicit choice (data-theme on
+ * <html>, set before first paint by /theme-init.js). Every colour is a plain
+ * hex value so tools/check-contrast.mjs can compute every pair it is used
+ * in, gradients sampled at their worst point. The two copies of the vault
+ * palette (OS preference and explicit choice) must stay identical; the
+ * check enforces that.
  *
- * Revision 3 (docs/DECISIONS.md R3-D*): the light palette is retuned (tinted
- * base, white cards, accents with their own lightness, a visible gradient for
- * the large hero name); the dark palette keeps every value and only gains
- * the soft underline colour. Weights, sizes, radii and shadows are lighter;
- * motion has its own tokens.
+ * Gradients sit on headline words, metrics, the main button and the chart
+ * area only, and gradient text only from 24 px up (its stops are checked as
+ * large text).
  */
 
-/* ---- Fonts (R6-D3) ----
-   Inter for interface, headings and labels; STIX Two Text for long running
-   text (posts, About, project pages), drawn to sit next to STIX Two Math, the
-   formula font. All self-hosted (font-src 'self'), SIL OFL 1.1, licences in
-   src/assets/fonts/. A font file is only downloaded by pages that use it;
-   tools/subset-fonts.mjs regenerates them. */
+/* ---- Fonts ----
+   STIX Two Text: headings and article text. Inter: interface. JetBrains
+   Mono: numbers, hashes, marks ("01 / work"). Self-hosted (font-src
+   'self'), SIL OFL 1.1, licences in src/assets/fonts/. The Google latin
+   subsets lack ‡ † ‖ ⁿ; two small supplement faces carry them (and arrows,
+   ≈ ≤ ≥) and are only downloaded when a page uses one of those characters
+   (unicode-range; tools/subset-supplements.mjs). */
+
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 100 900;
-  /* swap: text is readable immediately in the fallback font. Inter is
-     preloaded in <head>, so the swap normally happens before first paint. */
   font-display: swap;
   src: url("../assets/fonts/inter-variable-latin.woff2") format("woff2");
 }
@@ -37,7 +35,6 @@
   font-family: "STIX Two Text";
   font-style: normal;
   font-weight: 400 700;
-  /* Preloaded on pages with running text (Head.astro, `serif`). */
   font-display: swap;
   src: url("../assets/fonts/stix-two-text-latin-normal.woff2") format("woff2");
 }
@@ -51,21 +48,42 @@
 }
 
 @font-face {
+  font-family: "STIX Two Text Supplement";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/stix-two-text-supplement.woff2") format("woff2");
+  unicode-range: U+2016, U+2020-2021, U+2070-209F;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin-variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Supplement";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-supplement.woff2") format("woff2");
+  unicode-range: U+2016, U+2020-2021, U+2190-2193, U+2248, U+2260-2265;
+}
+
+@font-face {
   font-family: "STIX Two Math";
   font-style: normal;
   font-weight: 400;
-  /* Only downloaded on pages that contain <math>; subset to the blocks a
-     formula can use (104 KB instead of 394 KB). */
+  /* Only downloaded on pages that contain <math>. */
   font-display: swap;
   src: url("../assets/fonts/stix-two-math.woff2") format("woff2");
 }
 
 /* Fallback faces with the web fonts' proportions, so the swap moves no
-   line (CLS 0). Width ratio measured in Chromium on a German and English
-   sample against the metric-compatible Liberation Sans / Liberation Serif
-   (= Arial / Times New Roman); ascent, descent and line gap are the web
-   fonts' hhea values divided by that ratio (tools/subset-fonts.mjs prints
-   them). */
+   line (CLS 0). Values from revision 6 (measured in Chromium). */
 @font-face {
   font-family: "Inter Fallback";
   src: local("Arial"), local("Liberation Sans"), local("Helvetica");
@@ -85,133 +103,67 @@
 }
 
 :root {
-  /* ---- Light theme (default), revision 4 (docs/DECISIONS.md R4-D2) ----
-     Material 3 colour roles, generated with Google's material-color-utilities
-     (HCT) from the seed #1a73e8, scheme "vibrant"; role → tone as in the
-     Material Web tokens (md.sys.color, v34). The role each token plays is
-     named next to it. Hues outside the scheme (petrol label colour, status
-     green/amber) are HCT tones at a fixed hue, green and amber harmonised
-     to the seed. Every value is a plain hex, so the contrast check can
-     compute it. */
-  /* Neutrals: a near-white page with a faint blue cast, white cards on it,
-     one cooler step for quiet surfaces; dark grey-blue text, never black. */
-  --color-bg: #f9f9ff; /* background / surface, N98 */
-  --color-surface: #ebedfa; /* surface-container, N94 */
-  --color-raised: #ffffff; /* surface-container-lowest, N100 */
-  --color-text: #181c25; /* on-surface, N10 */
-  --color-muted: #424753; /* on-surface-variant, NV30 */
-  --color-border: #c2c6d6; /* outline-variant, NV80: card contours, dividers */
-  --color-border-strong: #727785; /* outline, NV50: form controls (3:1) */
-  /* Primary: blue. Links, primary button, focus ring. */
-  --color-accent: #005bc0; /* primary, P40 */
-  --color-accent-hover: #004493; /* P30 */
-  --color-on-accent: #ffffff; /* on-primary */
-  --color-tonal: #d8e2ff; /* primary-container, P90 */
-  --color-on-tonal: #004493; /* on-primary-container, P30 */
-  /* Resting underline of links: the primary, quieter (P75). */
-  --color-underline: #96b9ff;
-  /* Second accent: petrol blue (hue 225, tone 40), a neighbour of the
-     primary. Labels, eyebrows, list markers, second gradient end. */
-  --color-accent-2: #006781;
-  --color-tonal-2: #d0f0fe; /* tone 93 */
-  --color-on-tonal-2: #004d62; /* tone 30 */
-  /* Status containers, used sparingly (project status only): green and
-     amber harmonised to the seed, container tone 93, on-container tone 30. */
-  --color-success-container: #caf5dc;
-  --color-on-success-container: #005237;
-  --color-warning-container: #ffe7cf;
-  --color-on-warning-container: #663e00;
-  /* Static tints behind the top of the page (blue and blue-violet, tone 92),
-     and the stops of the hero name's gradient: blue-violet → blue → petrol,
-     the blue neighbourhood only. The name is large text (≥ 24 px at every
-     width, see --text-display), so its stops need 3:1, not 4.5:1. */
-  --color-glow-1: #e0e8ff;
-  --color-glow-2: #eae5ff;
-  --color-grad-1: #7267dc; /* hue 290, tone 50 */
-  --color-grad-2: #0073ef; /* P50 */
-  --color-grad-3: #0082a1; /* hue 225, tone 50 */
-  /* Misc */
-  --color-mark: #ffddb8; /* amber, tone 90: search hits, selection */
-  --color-code-bg: #f1f3ff; /* surface-container-low */
-  --color-header: #f9f9ffe0;
+  /* ---- Paper (light) ---- */
+  --color-bg: #faf8f2;
+  --color-card: #ffffff;
+  --color-sunk: #f3efe3;
+  --color-line: #e6dec8;
+  --color-line-strong: #8f8670;
+  --color-ink: #1c1809;
+  --color-mute: #665e49;
+  --color-gold: #805604;
+  --color-gold-strong: #5f4003;
+  --color-glow: #f5ecd3;
+  --color-grad-1: #a87a16;
+  --color-grad-2: #855a05;
+  --color-grad-3: #573a02;
+  --color-btn-1: #8a5f08;
+  --color-btn-2: #573a02;
+  --color-on-btn: #ffffff;
+  --color-chart: #a87a16;
+  --color-mark: #f3e2b5;
+  --color-ok: #2f6a1d;
+  --color-fail: #a3261c;
+  --color-header: #faf8f2;
+  --color-code-bg: #f6f2e7;
+  --code-comment: #6e6650;
+  --code-keyword: #805604;
+  --code-string: #3f6b23;
+  --code-number: #9a4416;
+  --code-function: #5c4407;
+  --chart-fill-opacity: 0.22;
 
-  /* Syntax tokens (Prism classes), tone 40 of their hues. */
-  --code-comment: #595e6c;
-  --code-keyword: #005bc0;
-  --code-string: #006c4a;
-  --code-number: #865300;
-  --code-function: #006781;
-
-  color-scheme: light;
-
-  /* ---- Gradients (built from the colour tokens above) ---- */
-  --gradient-text: linear-gradient(
-    100deg,
-    var(--color-grad-1) 0%,
-    var(--color-grad-2) 50%,
-    var(--color-grad-3) 100%
-  );
-  /* Small details only: monogram, the featured card's contour, the nav
-     indicator and the card contour on hover. Built from the two accents,
-     which carry small text (the monogram) at 4.5:1. */
-  --gradient-accent: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
-  /* Behind the top of every page: the two tints, fading out before the
-     content starts. On the home page it is a little larger and sits behind
-     the hero (there is no framed hero box any more). */
-  /* R6 (finding B19): the second tint is smaller and starts above the page,
-     so in dark mode the teal no longer is the loudest surface at 1280 px. */
-  --gradient-page:
-    radial-gradient(48rem 20rem at 8% -4rem, var(--color-glow-1) 0%, transparent 72%),
-    radial-gradient(32rem 14rem at 96% -6rem, var(--color-glow-2) 0%, transparent 70%);
-  --gradient-home:
-    radial-gradient(56rem 30rem at 6% -6rem, var(--color-glow-1) 0%, transparent 70%),
-    radial-gradient(34rem 18rem at 100% -6rem, var(--color-glow-2) 0%, transparent 68%);
-
-  /* ---- Typography (R6-D3) ---- */
+  /* ---- Type ---- */
   --font-sans: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "STIX Two Text", "STIX Two Text Fallback", "Times New Roman", serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-serif:
+    "STIX Two Text", "STIX Two Text Supplement", "STIX Two Text Fallback", "Times New Roman", serif;
+  --font-mono:
+    "JetBrains Mono", "JetBrains Mono Supplement", "STIX Two Text Supplement", ui-monospace, "SFMono-Regular",
+    Menlo, Consolas, monospace;
   --font-math: "STIX Two Math", math;
 
-  /* One fluid scale (utopia.fyi method): every step interpolates between
-     its size at a 360 px and at a 1240 px viewport. Roles after Material 3:
-     label (xs, sm), body (base), title (lg, xl), headline (2xl, 3xl),
-     display (the hero name). */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-base: clamp(1rem, 0.9744rem + 0.1136vw, 1.0625rem); /* 16 → 17 */
-  --text-lg: clamp(1.0625rem, 1.0369rem + 0.1136vw, 1.125rem); /* 17 → 18 */
-  --text-xl: clamp(1.1875rem, 1.1364rem + 0.2273vw, 1.3125rem); /* 19 → 21 */
-  --text-2xl: clamp(1.375rem, 1.2727rem + 0.4545vw, 1.625rem); /* 22 → 26 */
-  --text-3xl: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem); /* 30 → 40 */
-  /* Hero name. The lower bound must stay ≥ 1.5rem (24 px): the contrast
-     check treats the name as large text and verifies this bound. */
-  --text-display: clamp(2.5rem, 1.8864rem + 2.7273vw, 4rem); /* 40 → 64 */
-  /* Running text in STIX Two Text: its x-height is 47 % of the size (Inter:
-     55 %), so it is set larger to read at the same apparent size. */
-  --text-prose: clamp(1.1875rem, 1.1364rem + 0.2273vw, 1.3125rem); /* 19 → 21 */
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  /* Section titles ≈ 44 px, hero ≈ 68 px; both never below 24 px (their
+     gradient words are checked as large text). */
+  --text-section: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  --text-hero: clamp(2.5rem, 1.5rem + 4.2vw, 4.25rem);
+  --text-page: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);
+  --text-metric: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+  --text-prose: clamp(1.0625rem, 1rem + 0.35vw, 1.1875rem);
+  --leading-prose: 1.7;
+  --measure: 70ch;
+  --weight-heading: 500;
+  --weight-strong: 600;
 
-  /* Weights (Inter variable): headings never above 600. */
-  --weight-body: 400;
-  --weight-label: 500;
-  --weight-strong: 560;
-  --weight-heading: 600;
-
-  --leading-tight: 1.2;
-  --leading-display: 1.06;
-  --leading-normal: 1.6;
-  --leading-prose: 1.6;
-  --tracking-tight: -0.015em;
-  --tracking-display: -0.032em;
-  /* Line length of running text: 31em of STIX Two Text is 63–70
-     characters per line (measured in R6 §2.4; Tufte CSS and
-     practicaltypography.com aim at about 65). In em, not ch: `ch` is the
-     width of "0", which says little about a proportional font. */
-  --measure: 31em;
-  /* Interface text (lists, cards, descriptions in Inter): ~70 characters. */
-  --measure-ui: 38rem;
-
-  /* ---- Spacing ---- */
+  /* ---- Layout ---- */
+  --content: 70rem; /* 1120 px */
+  --gutter: clamp(1.25rem, 0.8rem + 2vw, 2.5rem);
+  --section-space: clamp(4.5rem, 2.8rem + 7vw, 8rem); /* 72 → 128 px */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -219,168 +171,90 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --space-8: 4.5rem;
-  --space-9: 6.5rem;
-  /* Between the sections of a page (home): more air than inside them, but
-     not so much that a wide screen reads as empty (R6 finding B4). */
-  --space-section: clamp(3.5rem, 2.5909rem + 4.0404vw, 6rem);
+  --space-8: 4rem;
+  --radius-card: 1.25rem; /* 20 px */
+  --radius-md: 0.75rem;
+  --radius-sm: 0.5rem;
+  --radius-pill: 999px;
+  --header-height: 4rem;
 
-  /* ---- Layout ---- */
-  --content-width: 46rem;
-  --wide-width: 72rem;
-  /* Posts on wide screens: the text column plus the table of contents. */
-  --toc-width: 15rem;
-  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
-  --header-height: 3.75rem;
-
-  /* ---- Boxes (R4-D3): one construction for every box ----
-     Corner scale after Material 3 md.sys.shape (small 8, medium 12,
-     large 16, between large and extra-large 24). Padding on the 4/8 px grid. */
-  --radius-xs: 0.25rem; /* 4: inline code */
-  --radius-sm: 0.5rem; /* 8: chips, status, small controls */
-  --radius-md: 0.75rem; /* 12: small boxes: code, notices, fact tiles, link rows */
-  --radius-lg: 1rem; /* 16: cards, detail and spec boxes, filter bar */
-  --radius-xl: 1.5rem; /* 24: large panels (empty states) */
-  --radius-pill: 999px; /* buttons, search field, language switch */
-  --box-pad: 1.25rem; /* 20, 24 from 48rem (below) */
-  --box-pad-sm: 1rem; /* 16 */
-  --box-gap: 0.75rem; /* 12: between title, body and meta in a box */
-  --grid-gap: 1rem; /* 16, 24 from 48rem */
-
-  /* ---- Elevation: never the only boundary ----
-     Light: Material 3 levels 1–3 as Material Web draws them (key shadow
-     30 %, ambient shadow 15 % of the shadow colour, black). Dark keeps its
-     own, signed-off shadows; --shadow-3 there reuses their colours. */
-  --shadow-1: 0 1px 2px #0000004d, 0 1px 3px 1px #00000026;
-  --shadow-2: 0 1px 2px #0000004d, 0 2px 6px 2px #00000026;
-  --shadow-3: 0 1px 3px #0000004d, 0 4px 8px 3px #00000026;
-  /* Elevated boxes: in light mode the shadow is the boundary (Material 3
-     elevated card, no outline); dark mode keeps its 1px contour, because
-     shadows barely show on a dark page. */
-  --elevated-border: transparent;
-
-  /* ---- Motion (R4-D4): only opacity and transform move, 200–350 ms,
-     durations and curves from Material 3 md.sys.motion (Material Web v34):
-     short4 200, medium1 250, medium3 350; easing "standard" and
-     "emphasized decelerate". Hover effects only on devices that can hover.
-     Under prefers-reduced-motion nothing moves; colours change in under
-     100 ms (global.css). ---- */
-  --duration-fast: 200ms; /* colour, border, underline, state layer */
-  --duration: 250ms; /* lift, elevation, contour, arrow */
-  --duration-slow: 350ms; /* reveal, theme icon, view transitions */
-  --duration-press: 100ms; /* press feedback must answer at once (R4-D4) */
-  --duration-reduced: 80ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1); /* standard */
-  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1); /* emphasized decelerate */
-  --lift-button: -2px;
-  --lift-card: -4px; /* brief R4: at most 6 px */
-  --nudge: 3px; /* arrows move forward on hover (2–4 px) */
-  --reveal-shift: 12px; /* at most 12 px */
-  --reveal-stagger: 80ms; /* at most 80 ms per element */
-  --chip-stagger: 30ms; /* chips in a hovered card follow one after another */
-
-  /* ---- State layers (Material 3 md.sys.state, Material Web v34): an
-     overlay of the text colour on a hovered / focused / pressed box. The
-     contrast check composites them and re-checks every text colour. ---- */
-  --state-hover: 0.08;
-  --state-focus: 0.1;
-  --state-pressed: 0.1;
-
-  /* An opaque layer for CSS masks (only its alpha is used, never seen). */
-  --mask-solid: linear-gradient(#000 0 0);
+  /* ---- Motion ---- */
+  --duration-fast: 150ms;
+  --duration: 250ms;
+  --duration-slow: 450ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --lift: -4px;
 }
 
-/* Roomier boxes and grids from tablet width on (still on the 4/8 grid). */
-@media (min-width: 48rem) {
-  :root {
-    --box-pad: 1.5rem;
-    --grid-gap: 1.5rem;
-  }
-}
-
-/* Dark theme: follows the OS unless the visitor picked one explicitly. */
+/* ---- Vault (dark): OS preference, unless paper was chosen ---- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg: #0e0d16;
-    --color-surface: #17161f;
-    --color-raised: #1c1b27;
-    --color-text: #eeedf6;
-    --color-muted: #aeacc2;
-    --color-border: #2d2b3c;
-    --color-border-strong: #77748e;
-    --color-accent: #ad98ff;
-    --color-accent-hover: #c9bbff;
-    --color-on-accent: #120e24;
-    --color-tonal: #241e44;
-    --color-on-tonal: #d4c9ff;
-    --color-underline: #5f509f;
-    --color-accent-2: #52d3c6;
-    --color-tonal-2: #12302f;
-    --color-on-tonal-2: #9ff0e6;
-    /* Status containers: aliases of the signed-off dark values (R4-D2). */
-    --color-success-container: #12302f;
-    --color-on-success-container: #9ff0e6;
-    --color-warning-container: #17161f;
-    --color-on-warning-container: #aeacc2;
-    --color-glow-1: #241b4f;
-    --color-glow-2: #0f2e33;
-    --color-grad-1: #bba8ff;
-    --color-grad-2: #86aaff;
-    --color-grad-3: #5fdccf;
-    --color-mark: #4f4311;
-    --color-code-bg: #15141e;
-    --color-header: #0e0d16e0;
-    --code-comment: #a3a1b8;
-    --code-keyword: #ad98ff;
-    --code-string: #9fd59a;
-    --code-number: #e8b47e;
-    --code-function: #6fd9ea;
-    --shadow-1: 0 1px 2px #00000040;
-    --shadow-2: 0 1px 2px #00000040, 0 12px 32px -12px #00000080;
-    --shadow-3: 0 1px 2px #00000040, 0 16px 40px -12px #00000080;
-    --elevated-border: var(--color-border);
+    --color-bg: #0b0a07;
+    --color-card: #15130b;
+    --color-sunk: #100e09;
+    --color-line: #2d2919;
+    --color-line-strong: #6b6450;
+    --color-ink: #f5f0e1;
+    --color-mute: #aaa189;
+    --color-gold: #e8ba50;
+    --color-gold-strong: #fcebaa;
+    --color-glow: #1a160c;
+    --color-grad-1: #fcebaa;
+    --color-grad-2: #e8ba50;
+    --color-grad-3: #b8821f;
+    --color-btn-1: #fcebaa;
+    --color-btn-2: #d3a23a;
+    --color-on-btn: #171206;
+    --color-chart: #e8ba50;
+    --color-mark: #3a3015;
+    --color-ok: #9fd28a;
+    --color-fail: #f2a191;
+    --color-header: #0b0a07;
+    --color-code-bg: #100e09;
+    --code-comment: #8f8770;
+    --code-keyword: #e8ba50;
+    --code-string: #a9c98a;
+    --code-number: #e5a07a;
+    --code-function: #f2dfa6;
+    --chart-fill-opacity: 0.3;
     color-scheme: dark;
   }
 }
 
+/* ---- Vault (dark): explicit choice. Must equal the block above. ---- */
 :root[data-theme="dark"] {
-  --color-bg: #0e0d16;
-  --color-surface: #17161f;
-  --color-raised: #1c1b27;
-  --color-text: #eeedf6;
-  --color-muted: #aeacc2;
-  --color-border: #2d2b3c;
-  --color-border-strong: #77748e;
-  --color-accent: #ad98ff;
-  --color-accent-hover: #c9bbff;
-  --color-on-accent: #120e24;
-  --color-tonal: #241e44;
-  --color-on-tonal: #d4c9ff;
-  --color-underline: #5f509f;
-  --color-accent-2: #52d3c6;
-  --color-tonal-2: #12302f;
-  --color-on-tonal-2: #9ff0e6;
-  /* Status containers: aliases of the signed-off dark values (R4-D2). */
-  --color-success-container: #12302f;
-  --color-on-success-container: #9ff0e6;
-  --color-warning-container: #17161f;
-  --color-on-warning-container: #aeacc2;
-  --color-glow-1: #241b4f;
-  --color-glow-2: #0f2e33;
-  --color-grad-1: #bba8ff;
-  --color-grad-2: #86aaff;
-  --color-grad-3: #5fdccf;
-  --color-mark: #4f4311;
-  --color-code-bg: #15141e;
-  --color-header: #0e0d16e0;
-  --code-comment: #a3a1b8;
-  --code-keyword: #ad98ff;
-  --code-string: #9fd59a;
-  --code-number: #e8b47e;
-  --code-function: #6fd9ea;
-  --shadow-1: 0 1px 2px #00000040;
-  --shadow-2: 0 1px 2px #00000040, 0 12px 32px -12px #00000080;
-  --shadow-3: 0 1px 2px #00000040, 0 16px 40px -12px #00000080;
-  --elevated-border: var(--color-border);
+  --color-bg: #0b0a07;
+  --color-card: #15130b;
+  --color-sunk: #100e09;
+  --color-line: #2d2919;
+  --color-line-strong: #6b6450;
+  --color-ink: #f5f0e1;
+  --color-mute: #aaa189;
+  --color-gold: #e8ba50;
+  --color-gold-strong: #fcebaa;
+  --color-glow: #1a160c;
+  --color-grad-1: #fcebaa;
+  --color-grad-2: #e8ba50;
+  --color-grad-3: #b8821f;
+  --color-btn-1: #fcebaa;
+  --color-btn-2: #d3a23a;
+  --color-on-btn: #171206;
+  --color-chart: #e8ba50;
+  --color-mark: #3a3015;
+  --color-ok: #9fd28a;
+  --color-fail: #f2a191;
+  --color-header: #0b0a07;
+  --color-code-bg: #100e09;
+  --code-comment: #8f8770;
+  --code-keyword: #e8ba50;
+  --code-string: #a9c98a;
+  --code-number: #e5a07a;
+  --code-function: #f2dfa6;
+  --chart-fill-opacity: 0.3;
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }

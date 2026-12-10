@@ -35,9 +35,8 @@ contact:
     fingerprint: "0000 1111 2222 3333 4444  5555 6666 7777 8888 9999"
     key_file: tools/fixtures/private-example/pgp-key.asc
 
-# Optional: further public profiles. Each one appears on /links, /contact and
-# in the About facts, and (with me: true) as rel="me" link and in JSON-LD
-# sameAs. GitHub is already public data in src/data/site.ts; do not repeat it.
+# Optional: further public profiles. Each one appears on /contact and (with
+# me: true) as rel="me" link and in JSON-LD sameAs. GitHub is already public data in src/data/site.ts; do not repeat it.
 accounts:
   - id: mastodon # lowercase letters, digits, dashes
     label: Mastodon # name of the platform
@@ -64,15 +63,14 @@ legal:
     email: imprint@example.invalid
     phone: "+49 000 0000000" # optional
 
-# Optional: extra Markdown appended to the About page, per language. Without
-# this entry the conventional files are used if they exist:
-# private/content/de/about-extra.md and private/content/en/about-extra.md
-# (relative to this file: content/<lang>/about-extra.md). Set a path here only
+# Optional: extra Markdown appended to the About page. Without this entry the
+# conventional file is used if it exists: private/content/en/about-extra.md
+# (relative to this file: content/en/about-extra.md). The site is English
+# only; a `de` entry is still accepted but not published. Set a path here only
 # to use a different file; paths are relative to the directory of this file
 # and must stay inside it. Whatever is in these files is published on the
 # site; private/ only keeps it out of the repository.
 about_extra:
-  de: tools/fixtures/private-example/about.de.md
   en: tools/fixtures/private-example/about.en.md
 
 # There are no server settings in this file: the deploy scripts read the web

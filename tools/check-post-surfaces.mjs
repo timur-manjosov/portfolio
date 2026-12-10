@@ -1,14 +1,13 @@
-// Every public post shows up everywhere it should (brief R5 §2.2, quality
-// pass 3), checked on the production build dist/:
+// Every public article shows up everywhere it should (brief R5 §2.2, quality
+// pass 3; Gold-Bug surfaces, R7), checked on the production build dist/:
 //
 //   node tools/check-post-surfaces.mjs
 //
-// For each post in src/content/blog that is neither a draft nor scheduled:
-// its page with JSON-LD BlogPosting, the blog index and archive of its
-// language, its category page, each of its tag pages, its language's feed,
-// the sitemap, the search index and llms.txt. With at least one public post
-// the "no posts yet" panel must be gone from the home pages and blog indexes.
-// For posts listed in TEXT_ONLY, the metadata surfaces name the topic only.
+// For each article in src/content/blog that is neither a draft nor
+// scheduled: its page with JSON-LD BlogPosting, /writing/, its topic page,
+// the home page (the three newest), the site feed and its topic's feed, the
+// sitemap, the search index, llms.txt and the ledger. For articles listed in
+// TEXT_ONLY, the metadata surfaces name the topic only.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -24,51 +23,31 @@ const expect = (cond, where, msg) => {
 const SITE = "https://timurmanjosov.com";
 const D = "dist";
 const read = (p) => (existsSync(join(D, p)) ? readFileSync(join(D, p), "utf8") : "");
-// Same rule as slugify() in src/i18n/utils.ts for tag URLs.
-const tagSlug = (v) =>
-  v
-    .toLowerCase()
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/ß/g, "ss")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
 const today = resolveBuildDay();
 const posts = [];
-for (const lang of ["de", "en"]) {
-  for (const f of readdirSync(`src/content/blog/${lang}`).filter((n) => n.endsWith(".md"))) {
-    const fm = parseYaml(
-      readFileSync(`src/content/blog/${lang}/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1],
-    );
-    if (fm.draft || isScheduled(new Date(fm.date), today)) continue;
-    posts.push({ lang, slug: f.slice(0, -3), ...fm });
-  }
+for (const f of readdirSync("src/content/blog").filter((n) => n.endsWith(".md"))) {
+  const fm = parseYaml(readFileSync(`src/content/blog/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1]);
+  if (fm.draft || isScheduled(new Date(fm.date), today)) continue;
+  posts.push({ slug: f.slice(0, -3), ...fm, date: new Date(fm.date) });
 }
+posts.sort((a, b) => b.date - a.date || (a.slug < b.slug ? 1 : a.slug > b.slug ? -1 : 0));
 
 const sitemap = read("sitemap.xml");
 const llms = read("llms.txt");
 const search = JSON.parse(read("search-index.json") || "[]");
-for (const p of posts) {
-  const url = `/${p.lang}/blog/${p.slug}/`;
-  const where = `${p.lang}/${p.slug}`;
+const ledgerJson = JSON.parse(read("ledger.json") || "{}");
+const blocks = ledgerJson.blocks ?? [];
+posts.forEach((p, i) => {
+  const url = `/writing/${p.slug}/`;
+  const where = p.slug;
   const page = read(`${url}index.html`);
-  expect(page.includes("<h1"), where, "post page missing");
+  expect(page.includes("<h1"), where, "article page missing");
   expect(/"@type":"BlogPosting"/.test(page), where, "no JSON-LD BlogPosting");
-  for (const list of [
-    `/${p.lang}/blog/`,
-    `/${p.lang}/blog/archive/`,
-    `/${p.lang}/blog/category/${p.category}/`,
-  ])
+  for (const list of ["/writing/", `/writing/${p.topic}/`])
     expect(read(`${list}index.html`).includes(`href="${url}"`), where, `not listed on ${list}`);
-  for (const tag of p.tags ?? []) {
-    const list = `/${p.lang}/blog/tags/${tagSlug(tag)}/`;
-    expect(read(`${list}index.html`).includes(`href="${url}"`), where, `not listed on ${list}`);
-  }
-  expect(read(`${p.lang}/feed.xml`).includes(`${SITE}${url}`), where, "not in the feed");
+  if (i < 3) expect(read("index.html").includes(`href="${url}"`), where, "one of the three newest, not on /");
+  expect(read("feed.xml").includes(`${SITE}${url}`), where, "not in /feed.xml");
+  expect(read(`writing/${p.topic}/feed.xml`).includes(`${SITE}${url}`), where, "not in its topic feed");
   expect(sitemap.includes(`<loc>${SITE}${url}</loc>`), where, "not in the sitemap");
   expect(llms.includes(`${SITE}${url}`), where, "not in llms.txt");
   expect(
@@ -76,7 +55,14 @@ for (const p of posts) {
     where,
     "not in the search index",
   );
-}
+  expect(
+    blocks.some((b) => b.url === `${SITE}${url}`),
+    where,
+    "not in ledger.json",
+  );
+});
+expect(blocks.length === posts.length, "ledger.json", `${blocks.length} blocks for ${posts.length} articles`);
+
 // Text only, never metadata (brief R6 §2.6): the Bitcoin post states the
 // author's own investment rules in its text. Title, description, Open Graph,
 // Twitter card, JSON-LD, the feed's item head, the llms.txt entry, the
@@ -86,19 +72,14 @@ for (const p of posts) {
 // published. The words below mark the personal part; none may appear on a
 // metadata surface of these posts.
 const TEXT_ONLY = {
-  "bitcoin-coming-decades": {
-    de: [
-      "Welt-ETF",
-      "Sparrate",
-      "Aufteilung",
-      "Allokation",
-      "Zielquote",
-      "Rebalanc",
-      "Portfolio",
-      "Vermögen",
-    ],
-    en: ["world ETF", "savings rate", "allocation", "rebalanc", "portfolio", "wealth"],
-  },
+  "bitcoin-what-gets-decided-in-the-coming-decades": [
+    "world ETF",
+    "savings rate",
+    "allocation",
+    "rebalanc",
+    "portfolio",
+    "wealth",
+  ],
 };
 const metaSurfaces = (p, url) => {
   const page = read(`${url}index.html`);
@@ -107,31 +88,36 @@ const metaSurfaces = (p, url) => {
   for (const m of page.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)"/g))
     if (/^(description|og:|twitter:|article:)/.test(m[1])) out.push(m[2]);
   for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) out.push(m[1]);
-  const feed = read(`${p.lang}/feed.xml`);
-  const item = feed.split("<item>").find((s) => s.includes(`${SITE}${url}<`)) ?? "";
-  out.push(item.replace(/<content:encoded>[\s\S]*?<\/content:encoded>/, ""));
+  for (const feedFile of ["feed.xml", `writing/${p.topic}/feed.xml`]) {
+    const item =
+      read(feedFile)
+        .split("<item>")
+        .find((s) => s.includes(`${SITE}${url}<`)) ?? "";
+    out.push(item.replace(/<content:encoded>[\s\S]*?<\/content:encoded>/, ""));
+  }
   out.push(llms.split("\n").find((l) => l.includes(`${SITE}${url})`)) ?? "");
   const entry = search.find((e) => e.u === url);
   out.push(`${entry?.t ?? ""} ${entry?.d ?? ""}`);
   out.push(read(`${url}index.md`).split(/\n# /)[0]);
+  out.push(JSON.stringify(blocks.find((b) => b.url === `${SITE}${url}`) ?? {}));
   return out.join("\n");
 };
 for (const p of posts) {
-  const words = TEXT_ONLY[p.translationKey]?.[p.lang];
+  const words = TEXT_ONLY[p.slug];
   if (!words) continue;
-  const url = `/${p.lang}/blog/${p.slug}/`;
+  const url = `/writing/${p.slug}/`;
   const meta = metaSurfaces(p, url).toLowerCase();
-  for (const w of words)
-    expect(!meta.includes(w.toLowerCase()), `${p.lang}/${p.slug}`, `metadata names "${w}" (text only)`);
+  for (const w of words) expect(!meta.includes(w.toLowerCase()), p.slug, `metadata names "${w}" (text only)`);
   // The check must see real surfaces, not empty strings.
-  expect(meta.includes(p.title.toLowerCase()), `${p.lang}/${p.slug}`, "metadata surfaces not found");
+  expect(meta.includes(p.title.toLowerCase()), p.slug, "metadata surfaces not found");
 }
-
-if (posts.length) {
-  for (const p of ["/de/", "/en/", "/de/blog/", "/en/blog/"])
-    expect(!read(`${p}index.html`).includes("empty-state"), p, "still shows the empty-blog panel");
-}
+for (const slug of Object.keys(TEXT_ONLY))
+  expect(
+    posts.some((p) => p.slug === slug),
+    slug,
+    "TEXT_ONLY names an article that is not public",
+  );
 
 r.done(
-  `${posts.length} public post(s), ${checks} checks: page + JSON-LD, lists, category, tags, feed, sitemap, search, llms.txt; no empty state; text-only topics absent from metadata`,
+  `${posts.length} public article(s), ${checks} checks: page + JSON-LD, /writing/, topic, home, feeds, sitemap, search, llms.txt, ledger; text-only topics absent from metadata`,
 );

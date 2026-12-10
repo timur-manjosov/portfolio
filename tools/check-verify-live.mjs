@@ -4,8 +4,9 @@
 // pass the intact site and report each break as a FEHLER with exit code 1.
 //
 // Cases: intact; a security header missing; 'unsafe-inline' in the CSP; a
-// page of the sitemap missing; a not-found page answering 200; a scheduled
-// post reachable (the newest public post, with "today" set to the day
+// page of the sitemap missing; a not-found page answering 200; the language
+// door back on "/"; a redirect to another origin; /data/github.json cached
+// for a year; a hreflang link left over; a scheduled post reachable (the newest public post, with "today" set to the day
 // before its date).
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,15 +24,11 @@ const origin = `http://127.0.0.1:${upstream.address().port}`;
 // scheduled, yet dist/ (built today) contains it.
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
 let newest = null;
-for (const lang of ["de", "en"]) {
-  for (const f of readdirSync(`src/content/blog/${lang}`).filter((n) => n.endsWith(".md"))) {
-    const fm = parseYaml(
-      readFileSync(`src/content/blog/${lang}/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1],
-    );
-    const date = new Date(fm.date).toISOString().slice(0, 10);
-    if (!fm.draft && date <= day && (!newest || date > newest.date))
-      newest = { url: `/${lang}/blog/${f.slice(0, -3)}/`, date };
-  }
+for (const f of readdirSync("src/content/blog").filter((n) => n.endsWith(".md"))) {
+  const fm = parseYaml(readFileSync(`src/content/blog/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1]);
+  const date = new Date(fm.date).toISOString().slice(0, 10);
+  if (!fm.draft && date <= day && (!newest || date > newest.date || (date === newest.date && f > newest.f)))
+    newest = { url: `/writing/${f.slice(0, -3)}/`, date, f };
 }
 const before = new Date(Date.parse(`${newest.date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
 
@@ -95,13 +92,13 @@ const cases = [
   {
     name: "page missing",
     change: (url, o) => {
-      if (url === "/en/about/") {
+      if (url === "/about/") {
         o.status = 404;
         o.body = Buffer.from("gone");
       }
     },
     code: 1,
-    expect: "/en/about/: Status 404",
+    expect: "/about/: Status 404",
   },
   {
     name: "soft 404",
@@ -110,6 +107,50 @@ const cases = [
     },
     code: 1,
     expect: "statt 404",
+  },
+  {
+    name: "language door back",
+    change: (url, o) => {
+      if (url === "/") {
+        o.status = 302;
+        o.headers.set("location", "/de/");
+        o.body = Buffer.from("");
+      }
+    },
+    code: 1,
+    expect: "Status 302 → /de/ statt 200",
+  },
+  {
+    name: "redirect broken",
+    change: (url, o) => {
+      if (url === "/de/blog/") o.headers.set("location", "https://evil.example/");
+    },
+    code: 1,
+    expect: "/de/blog/: Weiterleitung 301 → https://evil.example/",
+  },
+  {
+    name: "github data cached too long",
+    change: (url, o) => {
+      if (url === "/data/github.json") o.headers.set("cache-control", "public, max-age=31536000, immutable");
+    },
+    code: 1,
+    expect: "/data/github.json: Cache-Control",
+  },
+  {
+    name: "hreflang left over",
+    change: (url, o) => {
+      if (url === "/work/")
+        o.body = Buffer.from(
+          o.body
+            .toString()
+            .replace(
+              "<head>",
+              '<head><link rel="alternate" hreflang="de" href="https://timurmanjosov.com/de/">',
+            ),
+        );
+    },
+    code: 1,
+    expect: "/work/: hreflang",
   },
   {
     name: "scheduled post reachable",
@@ -132,5 +173,5 @@ for (const c of cases) {
 }
 upstream.close();
 r.done(
-  `${passed}/${cases.length} cases: intact site passes; missing header, weakened CSP, missing page, soft 404, reachable scheduled post (${newest.url} with today ${before}) are reported`,
+  `${passed}/${cases.length} cases: intact site passes; missing header, weakened CSP, missing page, soft 404, language door, foreign redirect, long-cached data, hreflang, reachable scheduled post (${newest.url} with today ${before}) are reported`,
 );

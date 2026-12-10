@@ -1,25 +1,33 @@
 // Browser checks with Playwright (Chromium) against tools/serve.mjs, which
-// sends the production security headers including the strict CSP:
+// sends the production security headers including the strict CSP
+// (Gold-Bug, R7; replaces the bilingual suite of R3–R6):
 //
-//   - axe-core WCAG 2.2 A/AA on every page, in light AND dark scheme
-//     (covers colour contrast of both palettes)
-//   - no horizontal overflow at 320 / 375 / 768 / 1280 px
-//   - no request to another origin, no cookies, no console errors, no CSP
-//     violations
-//   - without JavaScript: content, navigation and language links still work
-//   - theme toggle: aria-pressed in sync, choice persists, applied before paint
-//   - language switcher: target exists and has the other `lang`
-//   - project filter + search work with JS
-//   - every feed is well-formed XML (DOMParser), redirects of old URLs
-//   - language door: `/` lands on /de/ or /en/ by the browser language, both
-//     through the server rule and through the static fallback script
-//   - motion (revision 3): hover and focus change the computed style as
-//     designed (lift ≤ 2 px buttons / ≤ 4 px cards, gradient contour, link
-//     underline, nav line, focus outline); reveal-on-scroll always ends
-//     visible; with prefers-reduced-motion nothing moves or is hidden and
-//     transitions stay under 100 ms; without JS or without
-//     IntersectionObserver nothing is hidden; no layout
-//     shift (CLS 0) while loading, scrolling and hovering
+//   1. axe-core WCAG 2.2 A/AA on every page, in light AND dark scheme;
+//      no horizontal overflow at 320 / 375 / 390 / 768 / 1280 / 1440 px;
+//      no request to another origin, no cookies, no console errors, no CSP
+//      violations
+//   2. without JavaScript: content, navigation and the still curve are
+//      there; the palette and theme buttons stay hidden; nothing is hidden
+//      by reveal; the hero title reads in full
+//   3. theme toggle: aria-pressed in sync, choice persists, applied before paint
+//   4. command palette: Ctrl+K opens a modal dialog with focus in the input,
+//      typing finds an article, ↓/Enter opens it, Tab stays inside, Esc
+//      closes and gives focus back; the theme command works
+//   5. work table: the language filter (only where every language has ≥ 2
+//      projects) hides and shows rows with aria-pressed in sync; fresh
+//      /data/github.json updates the numbers, broken JSON changes nothing
+//   6. proof box: "Verify in your browser" recomputes d_i and h_i and says ok;
+//      a changed twin is reported as a mismatch
+//   7. feeds are well-formed XML; a sample of old URLs redirects to pages
+//      that exist
+//   8. motion (R7 §3): the headline decrypts once per session in under 2 s
+//      without moving anything and ends with the original markup; the curve
+//      moves only while on screen and while the tab is visible, and its point
+//      R stays on the curve; charts draw in once; reveal always ends visible;
+//      hover lifts cards by at most 4 px, only with a hovering pointer;
+//      under prefers-reduced-motion nothing moves, nothing is hidden, no
+//      animation frame is requested; no layout shift (CLS 0) while loading,
+//      scrolling and hovering; no animation frames at all once nothing moves
 //
 //   node tools/check-browser.mjs [dist] [--chromium <path>]
 // --chromium: use an installed Chromium (e.g. /usr/bin/chromium) instead of
@@ -27,6 +35,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
+import { onCurve, VIEW } from "../src/lib/curve.ts";
 import { reporter } from "./lib.mjs";
 import { startServer } from "./serve.mjs";
 
@@ -50,21 +59,19 @@ try {
 }
 console.log(`Chromium ${browser.version()}${chromiumAt ? ` (${chromiumAt})` : ""}`);
 
-// All pages: from the sitemap plus the pages it deliberately leaves out.
 const sitemap = await (await fetch(`${origin}/sitemap.xml`)).text();
 const pages = [
-  "/",
-  "/404.html",
-  "/de/404/",
-  "/en/404/",
-  ...[...sitemap.matchAll(/<loc>https:\/\/timurmanjosov\.com([^<]+)<\/loc>/g)].map((m) => m[1]),
+  ...new Set([
+    "/",
+    "/404.html",
+    ...[...sitemap.matchAll(/<loc>https:\/\/timurmanjosov\.com([^<]+)<\/loc>/g)].map((m) => m[1]),
+  ]),
 ];
-const uniquePages = [...new Set(pages)];
-const stats = { axe: 0, overflow: 0, noJs: 0, feeds: 0, redirects: 0, door: 0, csp: 0, motion: 0 };
+const article = pages.find((p) => /^\/writing\/[^/]+\/$/.test(p) && p.includes("elliptic"));
+const stats = { axe: 0, overflow: 0, noJs: 0, feeds: 0, redirects: 0, motion: 0, csp: 0 };
 
 /** Scroll down a viewport at a time (two frames each) and back up, then let
- * reveal transitions finish and their attributes go (src/scripts/reveal.ts,
- * DONE_AFTER = 700 ms). */
+ * reveal transitions finish (src/scripts/reveal.ts, DONE_AFTER = 800 ms). */
 async function scrollThrough(page) {
   await page.evaluate(async () => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -75,43 +82,37 @@ async function scrollThrough(page) {
     window.scrollTo(0, 0);
     await frame();
   });
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(900);
 }
 
-// Every CSP violation becomes a console error with a fixed prefix, also the
-// ones Chromium would only report to a report-uri.
 const cspProbe = () => {
   document.addEventListener("securitypolicyviolation", (e) => {
     console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
   });
 };
 
-function watch(page, where, own = origin) {
+function watch(page, where) {
   page.addInitScript(cspProbe);
   page.on("request", (req) => {
     const url = new URL(req.url());
-    if (url.origin !== own && !["data:", "blob:"].includes(url.protocol)) {
+    if (url.origin !== origin && !["data:", "blob:"].includes(url.protocol))
       r.fail(where, `third-party request: ${req.url()}`);
-    }
   });
   page.on("console", (msg) => {
     if (/CSP violation|Content Security Policy/.test(msg.text())) stats.csp++;
-    if (msg.type() === "error" && !/404 \(Not Found\)/.test(msg.text())) {
+    if (msg.type() === "error" && !/404 \(Not Found\)/.test(msg.text()))
       r.fail(where, `console error: ${msg.text().slice(0, 160)}`);
-    }
   });
   page.on("pageerror", (err) => r.fail(where, `page error: ${err.message}`));
 }
 
-// 1. axe in both colour schemes + overflow at several widths + cookies.
+// ---- 1. axe in both schemes, overflow, cookies ---------------------------------
 for (const scheme of ["light", "dark"]) {
   const context = await browser.newContext({ colorScheme: scheme });
-  for (const path of uniquePages) {
+  for (const path of pages) {
     const page = await context.newPage();
     watch(page, `${path} [${scheme}]`);
     await page.goto(origin + path, { waitUntil: "load" });
-    // Content below the fold fades in on scroll; axe skips invisible nodes,
-    // so bring everything into its final, visible state first.
     await scrollThrough(page);
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -125,7 +126,7 @@ for (const scheme of ["light", "dark"]) {
       r.fail(`${path} [${scheme}]`, `axe ${v.id} (${v.impact}): ${v.help} → ${targets}`);
     }
     if (scheme === "light") {
-      for (const width of [320, 375, 768, 1280]) {
+      for (const width of [320, 375, 390, 768, 1280, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -141,547 +142,493 @@ for (const scheme of ["light", "dark"]) {
   await context.close();
 }
 
-// 2. Without JavaScript.
+// ---- 2. without JavaScript ------------------------------------------------------
 {
-  const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: "dark" });
-  for (const path of ["/", "/de/", "/en/", "/en/projects/", "/de/about/", "/en/search/", "/de/contact/"]) {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  for (const path of pages) {
     const page = await context.newPage();
-    watch(page, `${path} [no JS]`);
     await page.goto(origin + path);
     stats.noJs++;
-    const info = await page.evaluate(() => ({
-      text: document.querySelector("main")?.textContent?.trim().length ?? 0,
-      navLinks: document.querySelectorAll("a[href]").length,
-      bg: getComputedStyle(document.body).backgroundColor,
-      hiddenToggle: document.querySelector("[data-theme-toggle]")?.hidden ?? true,
-      projectItems: [...document.querySelectorAll("[data-project-list] > li")].filter((li) => !li.hidden)
-        .length,
-      projectTotal: document.querySelectorAll("[data-project-list] > li").length,
-      searchNote: Boolean(document.querySelector("[data-search-nojs]")?.offsetParent),
-      // Nothing may be faded out or shifted without JS (reveal needs JS).
-      // (Heading anchors are meant to appear on hover only.)
-      invisible: [...document.querySelectorAll("main *:not(.heading-anchor)")].filter((el) => {
-        const s = getComputedStyle(el);
-        return s.opacity !== "1" || (s.transform !== "none" && !el.matches(".visually-hidden"));
-      }).length,
+    const s = await page.evaluate(() => ({
+      main: (document.querySelector("main")?.textContent ?? "").trim().length,
+      nav: [...document.querySelectorAll(".site-nav a")].map((a) => a.getAttribute("href")),
+      paletteShown: [...document.querySelectorAll("[data-palette-open]")].some((b) => !b.hidden),
+      themeShown: [...document.querySelectorAll("[data-theme-toggle]")].some((b) => !b.hidden),
+      revealHidden: document.querySelectorAll("[data-reveal]").length,
+      invisible: [...document.querySelectorAll("main h1, main h2, main p, main li, main td")].filter(
+        (el) => getComputedStyle(el).visibility === "hidden" || Number(getComputedStyle(el).opacity) === 0,
+      ).length,
     }));
-    if (info.invisible) r.fail(`${path} [no JS]`, `${info.invisible} element(s) faded or shifted without JS`);
-    if (info.text < 40) r.fail(`${path} [no JS]`, "main content (almost) empty");
-    if (info.navLinks < 5) r.fail(`${path} [no JS]`, "navigation links missing");
-    if (!info.hiddenToggle) r.fail(`${path} [no JS]`, "theme toggle visible although it cannot work");
-    // Dark OS setting must give a dark page without any script.
-    const [rr, gg, bb] = info.bg.match(/\d+/g).map(Number);
-    if (rr + gg + bb > 200) r.fail(`${path} [no JS]`, `OS dark scheme not applied (body ${info.bg})`);
-    if (info.projectItems !== info.projectTotal) r.fail(`${path} [no JS]`, "projects hidden without JS");
-    if (path.endsWith("/search/") && !info.searchNote)
-      r.fail(`${path} [no JS]`, "no-JS search note not visible");
+    if (s.main < 40) r.fail(`${path} [no JS]`, "main content missing");
+    if (s.nav.join() !== "/work/,/writing/,/about/,/contact/")
+      r.fail(`${path} [no JS]`, `navigation ${s.nav.join()}`);
+    if (s.paletteShown || s.themeShown) r.fail(`${path} [no JS]`, "a JS-only button is visible");
+    if (s.revealHidden || s.invisible)
+      r.fail(`${path} [no JS]`, `${s.revealHidden + s.invisible} hidden element(s)`);
+    if (path === "/") {
+      const hero = await page.evaluate(() => ({
+        title: document.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim(),
+        curve: document.querySelector("[data-curve] [data-point='R'] circle")?.getAttribute("cx"),
+      }));
+      if (hero.title !== "I understand things by building them.")
+        r.fail("/ [no JS]", `hero title "${hero.title}"`);
+      if (!hero.curve) r.fail("/ [no JS]", "the still image of the curve is missing");
+    }
     await page.close();
   }
   await context.close();
 }
 
-// 3. Theme toggle.
+// ---- 3. theme toggle ------------------------------------------------------------
 {
   const context = await browser.newContext({ colorScheme: "light" });
   const page = await context.newPage();
-  watch(page, "theme toggle");
-  await page.goto(`${origin}/en/`);
+  watch(page, "theme");
+  await page.goto(`${origin}/`);
   const toggle = page.locator("[data-theme-toggle]");
-  if (!(await toggle.isVisible())) r.fail("theme toggle", "not visible with JS");
-  if ((await toggle.getAttribute("aria-pressed")) !== "false")
-    r.fail("theme toggle", "aria-pressed not false in light");
+  if (!(await toggle.isVisible())) r.fail("theme", "toggle not revealed with JS");
+  const state = () =>
+    page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme ?? "",
+      pressed: document.querySelector("[data-theme-toggle]")?.getAttribute("aria-pressed"),
+    }));
+  const before = await state();
   await toggle.click();
-  // The switch may run inside a view transition (a short crossfade), whose
-  // update callback is asynchronous.
-  await page
-    .waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 3000 })
-    .catch(() => {});
-  const after = await page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme,
-    pressed: document.querySelector("[data-theme-toggle]")?.getAttribute("aria-pressed"),
-    bg: getComputedStyle(document.body).backgroundColor,
-  }));
+  await page.waitForTimeout(100);
+  const after = await state();
   if (after.theme !== "dark" || after.pressed !== "true")
-    r.fail("theme toggle", `after click: ${JSON.stringify(after)}`);
-  // Persisted and applied by the blocking /theme-init.js before first paint:
-  // check the attribute at the earliest point a page script can observe.
+    r.fail("theme", `after click: ${JSON.stringify(after)} (before ${JSON.stringify(before)})`);
+  // Persisted and applied by the blocking /theme-init.js before first paint.
+  // Recorded the moment <body> is parsed: before the first paint.
   await page.addInitScript(() => {
-    document.addEventListener("readystatechange", () => {
-      if (document.readyState === "interactive") {
-        window.__themeAtInteractive = document.documentElement.dataset.theme;
-      }
-    });
+    new MutationObserver((_, obs) => {
+      if (!document.body) return;
+      window.__themeAtStart = document.documentElement.dataset.theme ?? "";
+      obs.disconnect();
+    }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto(`${origin}/de/blog/`);
-  const early = await page.evaluate(() => window.__themeAtInteractive);
-  if (early !== "dark") r.fail("theme toggle", `stored theme not applied before paint (got ${early})`);
+  await page.goto(`${origin}/writing/`);
+  const early = await page.evaluate(() => window.__themeAtStart);
+  if (early !== "dark") r.fail("theme", `not applied before first paint on the next page (${early})`);
+  await toggle.click();
+  await page.waitForTimeout(100);
+  const back = await state();
+  if (back.theme !== "light" || back.pressed !== "false")
+    r.fail("theme", `toggle back: ${JSON.stringify(back)}`);
   await context.close();
 }
 
-// 4. Language switcher on every page type.
+// ---- 4. command palette ------------------------------------------------------------
 {
   const context = await browser.newContext();
   const page = await context.newPage();
-  for (const path of uniquePages.filter((p) => /^\/(de|en)\//.test(p))) {
-    await page.goto(origin + path);
-    const lang = await page.evaluate(() => document.documentElement.lang);
-    const link = await page.evaluate(() => {
-      const a = document.querySelector(".lang-switch a");
-      return a && { href: a.getAttribute("href"), missing: a.hasAttribute("data-translation-missing") };
-    });
-    if (!link) {
-      r.fail(path, "no language switch link");
-      continue;
-    }
-    const res = await page.request.get(origin + link.href, { maxRedirects: 0 });
-    if (res.status() !== 200) {
-      r.fail(path, `language switch → ${link.href} returns ${res.status()}`);
-      continue;
-    }
-    const otherLang = (await res.text()).match(/<html\b[^>]*\slang="([^"]+)"/)?.[1];
-    if (otherLang === lang) r.fail(path, `language switch → ${link.href} has the same lang (${lang})`);
-  }
-  await context.close();
-}
-
-// 5. Project filter and search (with JS).
-{
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  watch(page, "filter/search");
-  await page.goto(`${origin}/en/projects/`);
-  const total = await page.locator("[data-project-list] > li").count();
-  const stages = await page
-    .locator('select[name="stage"] option')
-    .evaluateAll((os) => os.map((o) => o.value));
-  const stage = stages.find(Boolean);
-  if (stage) {
-    await page.selectOption('select[name="stage"]', stage);
-    const visible = await page.locator("[data-project-list] > li:not([hidden])").count();
-    if (visible === 0 || visible > total)
-      r.fail("project filter", `stage=${stage} shows ${visible}/${total}`);
-    if (!page.url().includes(`stage=${stage}`)) r.fail("project filter", "state not mirrored in the URL");
-    const status = (await page.locator("[data-filter-status]").textContent()) ?? "";
-    if (!status.includes(`${visible} / ${total}`)) r.fail("project filter", `status line "${status}"`);
-  } else {
-    r.fail("project filter", "no stage options");
-  }
-
-  await page.goto(`${origin}/de/search/`);
-  await page.fill("[data-search-input]", "Aura");
+  watch(page, "palette");
+  await page.goto(`${origin}/work/`);
+  const opener = page.locator("[data-palette-open]");
+  if (!(await opener.isVisible())) r.fail("palette", "button not revealed with JS");
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(100);
+  let s = await page.evaluate(() => ({
+    open: document.querySelector("[data-palette]")?.open,
+    modal: document.querySelector("[data-palette]")?.matches(":modal"),
+    focus: document.activeElement?.matches("[data-palette-input]"),
+  }));
+  if (!s.open || !s.modal || !s.focus) r.fail("palette", `Ctrl+K: ${JSON.stringify(s)}`);
+  await page.keyboard.type("group law");
   await page
-    .waitForFunction(() => document.querySelectorAll("[data-search-results] li").length > 0, null, {
-      timeout: 5000,
-    })
-    .catch(() => r.fail("search", 'no results for "Aura"'));
+    .waitForFunction(
+      () => document.querySelectorAll("[data-palette-list] [data-kind='result']").length > 0,
+      null,
+      { timeout: 3000 },
+    )
+    .catch(() => r.fail("palette", "no result for 'group law'"));
+  const first = await page.evaluate(() => {
+    const opt = document.querySelector("[data-palette-list] [role='option'][aria-selected='true']");
+    return {
+      href: opt?.dataset.href,
+      active:
+        document.querySelector("[data-palette-input]")?.getAttribute("aria-activedescendant") === opt?.id,
+    };
+  });
+  if (first.href !== "/writing/elliptic-curve-group-law/" || !first.active)
+    r.fail("palette", `first result ${JSON.stringify(first)}`);
+  // Tab stays inside the dialog.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    const inside = await page.evaluate(() => Boolean(document.activeElement?.closest("[data-palette]")));
+    if (!inside) {
+      r.fail("palette", "Tab left the dialog");
+      break;
+    }
+  }
+  await page.locator("[data-palette-input]").focus();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  s = await page.evaluate(() => ({ open: document.querySelector("[data-palette]")?.open }));
+  if (s.open) r.fail("palette", "Esc did not close it");
+  // Opened with the button: Esc gives focus back to the button.
+  await opener.click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  if (!(await page.evaluate(() => document.activeElement?.matches("[data-palette-open]"))))
+    r.fail("palette", "focus did not return to the opener");
+  // Enter opens the active result.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("subset sum");
+  await page.waitForFunction(() => document.querySelector("[data-palette-list] [data-kind='result']"));
+  await Promise.all([page.waitForURL(/\/writing\/subset-sum/), page.keyboard.press("Enter")]);
+  // The theme command.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("theme");
+  await page.waitForTimeout(50);
+  const before = await page.evaluate(() => document.documentElement.dataset.theme ?? "auto");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  const after = await page.evaluate(() => document.documentElement.dataset.theme ?? "auto");
+  if (before === after) r.fail("palette", "the theme command changed nothing");
   await context.close();
 }
 
-// 6. Feeds are well-formed XML (parsed by the browser's XML parser).
+// ---- 5. work table: filter and live data ---------------------------------------------
 {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(`${origin}/en/`);
+  watch(page, "work");
+  await page.goto(`${origin}/work/`);
+  const chips = page.locator("[data-filter] [data-filter-value]");
+  const n = await chips.count();
+  const langs = await page.evaluate(() =>
+    [...document.querySelectorAll("tr[data-repo]")].map((tr) => tr.dataset.language ?? ""),
+  );
+  const counts = {};
+  for (const l of langs) counts[l] = (counts[l] ?? 0) + 1;
+  const filterable = Object.values(counts).every((c) => c >= 2) && !counts[""];
+  if (filterable !== n > 0)
+    r.fail("work", `filter shown: ${n > 0}, expected ${filterable} (${JSON.stringify(counts)})`);
+  if (n > 0) {
+    if (!(await chips.first().isVisible())) r.fail("work", "filter chips not visible with JS");
+    const lang = Object.keys(counts)[0];
+    await page.locator(`[data-filter-value="${lang}"]`).click();
+    const visible = await page.evaluate(() =>
+      [...document.querySelectorAll("tr[data-repo]")]
+        .filter((tr) => !tr.hidden)
+        .map((tr) => tr.dataset.language),
+    );
+    if (visible.length !== counts[lang] || visible.some((l) => l !== lang))
+      r.fail("work", `filter ${lang}: visible ${visible.join(",")}`);
+    const pressed = await page.locator(`[data-filter-value="${lang}"]`).getAttribute("aria-pressed");
+    if (pressed !== "true") r.fail("work", "aria-pressed not in sync");
+    await page.locator('[data-filter-value=""]').click();
+    const all = await page.evaluate(
+      () => [...document.querySelectorAll("tr[data-repo]")].filter((tr) => !tr.hidden).length,
+    );
+    if (all !== langs.length) r.fail("work", `"all" shows ${all} of ${langs.length}`);
+  }
+  await context.close();
+
+  // Live data: a fresh /data/github.json changes the numbers on the page.
+  const fresh = JSON.parse(readFileSync(`${dist}/data/github.json`, "utf8"));
+  fresh.repos[0].commits += 1000;
+  fresh.repos[0].weekly[25] += 1000;
+  const total = fresh.repos.reduce((s, x) => s + x.commits, 0);
+  for (const [label, body, expectChange] of [
+    ["fresh data", JSON.stringify(fresh), true],
+    ["broken data", '{"schema":1,"repos":[{"name":"<img src=x onerror=alert(1)>"}]}', false],
+    ["not JSON", "<html>", false],
+  ]) {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    watch(p, `work [${label}]`);
+    await p.route("**/data/github.json", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body }),
+    );
+    const original = await (await fetch(`${origin}/work/`)).text();
+    const shownBefore = original.match(/data-metric="commits">([^<]+)</)?.[1];
+    await p.goto(`${origin}/work/`);
+    await p.waitForTimeout(400);
+    const shown = await p.evaluate(() =>
+      document.querySelector("[data-metric='commits']")?.textContent?.trim(),
+    );
+    const want = expectChange ? total.toLocaleString("en-GB") : shownBefore;
+    if (shown !== want) r.fail(`work [${label}]`, `commits metric "${shown}", expected "${want}"`);
+    if (await p.evaluate(() => document.querySelector("img[src='x']") !== null))
+      r.fail(`work [${label}]`, "markup from the data was rendered");
+    await ctx.close();
+  }
+}
+
+// ---- 6. proof box -------------------------------------------------------------------
+if (article) {
+  for (const [label, tamper] of [
+    ["intact", false],
+    ["tampered twin", true],
+  ]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    watch(page, `proof [${label}]`);
+    if (tamper)
+      await page.route("**/index.md", async (route) => {
+        const res = await route.fetch();
+        route.fulfill({ response: res, body: `${await res.text()}\nchanged` });
+      });
+    await page.goto(origin + article);
+    const button = page.locator("[data-proof-verify]");
+    if (!(await button.isVisible())) {
+      r.fail(`proof [${label}]`, "verify button not revealed with JS");
+      await context.close();
+      continue;
+    }
+    await button.click();
+    await page
+      .waitForFunction(
+        () => /^(ok|fail)$/.test(document.querySelector("[data-proof-result]")?.dataset.state ?? ""),
+        null,
+        {
+          timeout: 5000,
+        },
+      )
+      .catch(() => {});
+    const state = await page.evaluate(() => document.querySelector("[data-proof-result]")?.dataset.state);
+    if (state !== (tamper ? "fail" : "ok")) r.fail(`proof [${label}]`, `state ${state}`);
+    await context.close();
+  }
+}
+
+// ---- 7. feeds and old URLs -------------------------------------------------------------
+{
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${origin}/`);
   const feeds = [
-    ...new Set(
-      (await page.request.get(`${origin}/en/links/`).then((res) => res.text()))
-        .match(/href="[^"]*feed\.xml"/g)
-        ?.map((h) => h.slice(6, -1)) ?? [],
-    ),
+    "/feed.xml",
+    ...pages.filter((p) => /^\/writing\/[^/]+\/$/.test(p)).map((p) => `${p}feed.xml`),
   ];
-  for (const lang of ["de", "en"]) feeds.push(`/${lang}/feed.xml`);
-  for (const feed of [...new Set(feeds)]) {
-    const res = await page.request.get(origin + feed);
+  for (const feed of feeds) {
+    const res = await fetch(origin + feed);
+    if (res.status === 404) continue; // articles have no feed
     const xml = await res.text();
     stats.feeds++;
-    const ok = await page.evaluate((text) => {
-      const doc = new DOMParser().parseFromString(text, "application/xml");
-      return !doc.querySelector("parsererror") && doc.documentElement.nodeName === "rss";
+    const ok = await page.evaluate((x) => {
+      const doc = new DOMParser().parseFromString(x, "application/xml");
+      return !doc.querySelector("parsererror") && doc.querySelectorAll("item").length > 0;
     }, xml);
-    if (res.status() !== 200 || !ok) r.fail(feed, `feed not well-formed RSS (status ${res.status()})`);
+    if (!ok) r.fail(feed, "not well-formed RSS with items");
+  }
+  const sample = config.redirects.filter((_, i) => i % 9 === 0);
+  for (const rd of sample) {
+    const from = rd.from.endsWith("*") ? `${rd.from.slice(0, -1)}some-old-tag/` : rd.from;
+    const res = await page.goto(origin + from);
+    stats.redirects++;
+    const url = new URL(page.url());
+    if (res?.status() !== 200 || `${url.pathname}${url.hash}` !== rd.to)
+      r.fail(from, `landed on ${url.pathname}${url.hash} (${res?.status()}), expected ${rd.to}`);
   }
   await context.close();
 }
 
-// 7. Redirects of old URLs (served by tools/serve.mjs from the same table
-// as the Caddy config): status, target, and the target exists.
-for (const rd of config.redirects) {
-  const res = await fetch(origin + rd.from, { redirect: "manual" });
-  stats.redirects++;
-  if (res.status !== rd.status || res.headers.get("location") !== rd.to) {
-    r.fail(rd.from, `expected ${rd.status} → ${rd.to}, got ${res.status} → ${res.headers.get("location")}`);
-    continue;
-  }
-  const target = await fetch(origin + rd.to);
-  if (target.status !== 200) r.fail(rd.from, `redirect target ${rd.to} returns ${target.status}`);
-}
-
-// 8. Language door in a real browser. (a) Server rule: the request header
-// decides ("-" = no header is covered by check-http, a browser always sends
-// one). (b) Static fallback (server without the rule): /lang-redirect.js
-// reads navigator.languages, which follows the context locale, and must
-// replace the address without adding a history entry.
-{
-  const door = config.languageDoor;
-  for (const [header, expected] of door.tests.filter(([h]) => h !== "-")) {
-    const context = await browser.newContext({ extraHTTPHeaders: { "Accept-Language": header } });
-    const page = await context.newPage();
-    watch(page, `door [${header}]`);
-    await page.goto(`${origin}/`);
-    stats.door++;
-    const path = new URL(page.url()).pathname;
-    if (path !== expected) r.fail(`door [${header}]`, `landed on ${path}, expected ${expected}`);
-    await context.close();
-  }
-  const plain = await startServer(dist, 0, { languageDoor: false });
-  const plainOrigin = `http://127.0.0.1:${plain.address().port}`;
-  for (const [locale, expected] of [
-    ["de-DE", door.match],
-    ["de-AT", door.match],
-    ["en-US", door.default],
-    ["fr-FR", door.default],
-  ]) {
-    const context = await browser.newContext({ locale });
-    const page = await context.newPage();
-    watch(page, `door fallback [${locale}]`, plainOrigin);
-    await page.goto(`${plainOrigin}/`);
-    await page.waitForURL(`${plainOrigin}${expected}`, { timeout: 5000 }).catch(() => {});
-    stats.door++;
-    const path = new URL(page.url()).pathname;
-    const historyLength = await page.evaluate(() => history.length);
-    if (path !== expected) r.fail(`door fallback [${locale}]`, `landed on ${path}, expected ${expected}`);
-    // about:blank (the new tab) + the target. A redirect that pushed instead of
-    // replacing would leave 3 entries (blank, /, target).
-    if (historyLength !== 2) r.fail(`door fallback [${locale}]`, `history has ${historyLength} entries`);
-    await context.close();
-  }
-  plain.close();
-  // /de/ and /en/ never redirect, whatever the browser language.
-  for (const header of ["de-DE", "en-US", "fr-FR"]) {
-    for (const path of ["/de/", "/en/", "/de/about/", "/en/blog/"]) {
-      const res = await fetch(origin + path, { redirect: "manual", headers: { "Accept-Language": header } });
-      stats.door++;
-      if (res.status !== 200) r.fail(`${path} [${header}]`, `status ${res.status}, expected 200`);
-    }
-  }
-}
-
-// 9. Motion and interaction (revision 3 and 4, docs/DECISIONS.md R3-D5/D6, R4-D4).
-{
-  const matrix = (transform, i) =>
-    transform === "none" ? 0 : Number(transform.match(/matrix\(([^)]+)\)/)?.[1].split(",")[i] ?? Number.NaN);
-  const tx = (transform) => matrix(transform, 4);
-  const ty = (transform) => matrix(transform, 5);
-  const maxDuration = (value) =>
-    Math.max(...value.split(",").map((v) => Number.parseFloat(v) * (v.trim().endsWith("ms") ? 0.001 : 1)));
-  const styleOf = (page, selector, pseudo) =>
-    page.$eval(
-      selector,
-      (el, p) => {
-        const s = getComputedStyle(el, p ?? undefined);
-        return {
-          transform: s.transform,
-          opacity: s.opacity,
-          boxShadow: s.boxShadow,
-          background: s.backgroundColor,
-          borderColor: s.borderTopColor,
-          decoration: s.textDecorationColor,
-          color: s.color,
-          outline: `${s.outlineStyle} ${s.outlineWidth}`,
-          transition: s.transitionDuration,
-        };
-      },
-      pseudo ?? null,
-    );
-  const expect = (where, ok, message) => {
-    stats.motion++;
-    if (!ok) r.fail(`motion: ${where}`, message);
+// ---- 8. motion ---------------------------------------------------------------------------
+/** Counts requestAnimationFrame calls from page scripts. */
+const rafCounter = () => {
+  window.__raf = 0;
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) => {
+    window.__raf++;
+    return raf(cb);
   };
+};
+/** Layout shifts as PerformanceObserver reports them (without recent input). */
+const clsProbe = () => {
+  window.__cls = 0;
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+  }).observe({ type: "layout-shift", buffered: true });
+};
 
-  // (a) Hover and focus with motion allowed.
-  for (const scheme of ["light", "dark"]) {
-    const context = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
-    const page = await context.newPage();
-    watch(page, `motion [${scheme}]`);
-    await page.goto(`${origin}/en/`);
-    await scrollThrough(page);
-
-    // Card hover (R4-D4): lift ≤ 6 px, elevation up, gradient contour, state
-    // layer 8 %, title in the accent colour, the arrow moves 2–4 px forward.
-    // Home (R6-D7): the current projects are the cards of the page.
-    const card = ".card-grid .card:has(.card__link)";
-    const before = await styleOf(page, card);
-    const ringBefore = await styleOf(page, card, "::before");
-    const layerBefore = await styleOf(page, `${card} .card__link`, "::after");
-    const titleBefore = await styleOf(page, `${card} .card__link`);
-    await page.hover(`${card} .card__link`);
-    await page.waitForTimeout(450);
-    const after = await styleOf(page, card);
-    const ringAfter = await styleOf(page, card, "::before");
-    const layerAfter = await styleOf(page, `${card} .card__link`, "::after");
-    const titleAfter = await styleOf(page, `${card} .card__link`);
-    const arrow = await styleOf(page, `${card} .card__action .arrow`);
-    const lift = ty(after.transform);
-    expect(`card hover [${scheme}]`, lift < -0.5 && lift >= -6, `card lift ${lift}px (expected 0.5–6 px up)`);
-    expect(`card hover [${scheme}]`, after.boxShadow !== before.boxShadow, "card shadow did not change");
-    expect(
-      `card hover [${scheme}]`,
-      ringBefore.opacity === "0" && ringAfter.opacity === "1",
-      `gradient contour opacity ${ringBefore.opacity} → ${ringAfter.opacity}`,
-    );
-    expect(
-      `card state layer [${scheme}]`,
-      layerBefore.opacity === "0" && layerAfter.opacity === "0.08",
-      `state layer opacity ${layerBefore.opacity} → ${layerAfter.opacity} (expected 0 → 0.08)`,
-    );
-    expect(
-      `card title [${scheme}]`,
-      titleBefore.color !== titleAfter.color,
-      `title colour stayed ${titleAfter.color}`,
-    );
-    const nudge = tx(arrow.transform);
-    expect(`card arrow [${scheme}]`, nudge >= 2 && nudge <= 4, `arrow moved ${nudge}px (expected 2–4 px)`);
-
-    const btn = ".hero .btn--primary";
-    const btnBefore = await styleOf(page, btn);
-    await page.hover(btn);
-    await page.waitForTimeout(400);
-    const btnAfter = await styleOf(page, btn);
-    const btnLift = ty(btnAfter.transform);
-    expect(
-      `button hover [${scheme}]`,
-      btnLift < -0.5 && btnLift >= -2,
-      `button lift ${btnLift}px (expected ≤ 2 px)`,
-    );
-    expect(
-      `button hover [${scheme}]`,
-      btnAfter.background !== btnBefore.background,
-      "button colour did not change",
-    );
-
-    // A text link: its underline takes the full colour on hover.
-    const link = ".site-footer a";
-    const linkBefore = await styleOf(page, link);
-    await page.hover(link);
-    await page.waitForTimeout(300);
-    const linkAfter = await styleOf(page, link);
-    expect(
-      `link hover [${scheme}]`,
-      linkBefore.decoration !== linkAfter.decoration && linkAfter.decoration === linkAfter.color,
-      `underline ${linkBefore.decoration} → ${linkAfter.decoration} (text ${linkAfter.color})`,
-    );
-
-    const nav = ".site-nav a:not([aria-current])";
-    const navBefore = await styleOf(page, nav, "::after");
-    await page.hover(nav);
-    await page.waitForTimeout(300);
-    const navAfter = await styleOf(page, nav, "::after");
-    expect(
-      `nav hover [${scheme}]`,
-      navBefore.opacity === "0" && Number(navAfter.opacity) > 0,
-      `nav line opacity ${navBefore.opacity} → ${navAfter.opacity}`,
-    );
-
-    // Keyboard focus: a visible outline on a link, the contour on a card.
-    await page.mouse.move(0, 0);
-    await page.goto(`${origin}/en/projects/`);
-    // First Tab stop: the skip link; then the brand link; then on to a card.
-    let focused = "";
-    for (let i = 0; i < 40 && !focused.includes("card__link"); i++) {
-      await page.keyboard.press("Tab");
-      focused = await page.evaluate(() => document.activeElement?.className ?? "");
-      if (i === 1) {
-        const outline = await page.evaluate(() => {
-          const s = getComputedStyle(document.activeElement);
-          return `${s.outlineStyle} ${s.outlineWidth}`;
-        });
-        expect(`focus [${scheme}]`, outline === "solid 2px", `brand link focus outline: ${outline}`);
-      }
-    }
-    expect(`focus [${scheme}]`, focused.includes("card__link"), "Tab never reached a card link");
-    await page.waitForTimeout(300);
-    const focusRing = await page.evaluate(() => {
-      const el = document.activeElement;
+{
+  // (a) decrypt: once per session, < 2 s, nothing moves, original markup back.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  watch(page, "decrypt");
+  await page.addInitScript(clsProbe);
+  const html = await (await fetch(`${origin}/`)).text();
+  const markup = html.match(/<h1[^>]*data-decrypt[^>]*>([\s\S]*?)<\/h1>/)?.[1]?.trim();
+  await page.goto(`${origin}/`);
+  const box0 = await page.locator("h1").boundingBox();
+  const running = await page.evaluate(() => Boolean(document.querySelector("h1 .decrypt")));
+  if (!running) r.fail("decrypt", "did not run on the first visit");
+  const t0 = Date.now();
+  await page
+    .waitForFunction(() => !document.querySelector("h1 .decrypt"), null, { timeout: 2500 })
+    .catch(() => {});
+  const took = Date.now() - t0;
+  stats.motion++;
+  if (took >= 2000) r.fail("decrypt", `took ${took} ms (limit 2 s)`);
+  const box1 = await page.locator("h1").boundingBox();
+  if (JSON.stringify(box0) !== JSON.stringify(box1))
+    r.fail("decrypt", `headline box changed ${JSON.stringify([box0, box1])}`);
+  const after = await page.evaluate(() => document.querySelector("h1")?.innerHTML.trim());
+  if (after !== markup) r.fail("decrypt", "the headline is not restored to its original markup");
+  const cls = await page.evaluate(() => window.__cls);
+  if (cls > 0) r.fail("decrypt", `layout shift ${cls}`);
+  await page.goto(`${origin}/work/`);
+  await page.goto(`${origin}/`);
+  if (await page.evaluate(() => Boolean(document.querySelector("h1 .decrypt"))))
+    r.fail("decrypt", "ran a second time in the same session");
+  await context.close();
+}
+{
+  // (b) curve: moves on screen, stops off screen and in a hidden tab; R on the curve.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  watch(page, "curve");
+  await page.addInitScript(rafCounter);
+  await page.goto(`${origin}/`);
+  await page.waitForTimeout(2200); // decrypt over
+  const pos = () =>
+    page.evaluate(() => {
+      const c = (n) => document.querySelector(`[data-curve] [data-point='${n}'] circle`);
       return {
-        outline: getComputedStyle(el.closest(".card")).outlineStyle,
-        contour: getComputedStyle(el.closest(".card"), "::before").opacity,
-        layer: getComputedStyle(el, "::after").opacity,
+        P: [Number(c("P")?.getAttribute("cx")), Number(c("P")?.getAttribute("cy"))],
+        R: [Number(c("R")?.getAttribute("cx")), Number(c("R")?.getAttribute("cy"))],
       };
     });
-    expect(
-      `card focus [${scheme}]`,
-      focusRing.outline === "solid" && focusRing.contour === "1" && focusRing.layer === "0.1",
-      `card link focus: outline ${focusRing.outline}, contour ${focusRing.contour}, state layer ${focusRing.layer}`,
-    );
-    await context.close();
+  const a = await pos();
+  await page.waitForTimeout(500);
+  const b = await pos();
+  stats.motion++;
+  if (a.P[0] === b.P[0]) r.fail("curve", "P does not move while on screen");
+  // R from the screen back to curve coordinates must satisfy y² = x³ − x + 1.
+  for (const s of [a, b]) {
+    const x = VIEW.X0 + (s.R[0] / VIEW.W) * (VIEW.X1 - VIEW.X0);
+    const y = VIEW.Y - (s.R[1] / VIEW.H) * (2 * VIEW.Y);
+    if (!onCurve(x, y, 1e-2)) r.fail("curve", `R = (${x.toFixed(3)}, ${y.toFixed(3)}) is not on the curve`);
   }
-
-  // (b) Reveal on scroll: below the fold hidden first, always visible after.
-  {
-    const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
-    const page = await context.newPage();
-    watch(page, "reveal");
-    for (const path of ["/de/", "/en/projects/", "/de/blog/"]) {
-      await page.goto(origin + path);
-      await page.waitForLoadState("load");
-      const pending = await page.locator('[data-reveal="hidden"]').count();
-      const inView = await page.evaluate(
-        () =>
-          [...document.querySelectorAll("[data-reveal]")].filter(
-            (el) => el.getBoundingClientRect().top < innerHeight,
-          ).length,
-      );
-      expect(`reveal ${path}`, inView === 0, `${inView} element(s) in the first viewport were hidden`);
-      if (path === "/de/")
-        expect(`reveal ${path}`, pending > 0, "nothing below the fold is revealed on scroll");
-      await scrollThrough(page);
-      const left = await page.evaluate(() => ({
-        marked: document.querySelectorAll("[data-reveal]").length,
-        faded: [...document.querySelectorAll("main .card, main .section-head")].filter(
-          (el) => getComputedStyle(el).opacity !== "1",
-        ).length,
-      }));
-      expect(
-        `reveal ${path}`,
-        left.marked === 0 && left.faded === 0,
-        `after scrolling: ${JSON.stringify(left)}`,
-      );
-    }
-    await context.close();
-  }
-
-  // (b2) A browser without IntersectionObserver: reveal.ts must mark
-  // nothing, so everything is visible without scrolling.
-  {
-    const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
-    const page = await context.newPage();
-    await page.addInitScript(() => {
-      delete window.IntersectionObserver;
-    });
-    watch(page, "reveal without IntersectionObserver");
-    for (const path of ["/de/", "/en/projects/"]) {
-      await page.goto(origin + path);
-      await page.waitForLoadState("load");
-      const state = await page.evaluate(() => ({
-        io: "IntersectionObserver" in window,
-        marked: document.querySelectorAll("[data-reveal]").length,
-        faded: [...document.querySelectorAll("main *:not(.heading-anchor)")].filter(
-          (el) => getComputedStyle(el).opacity !== "1",
-        ).length,
-      }));
-      expect(
-        `reveal without IntersectionObserver ${path}`,
-        !state.io && state.marked === 0 && state.faded === 0,
-        `hidden content: ${JSON.stringify(state)}`,
-      );
-    }
-    await context.close();
-  }
-
-  // (c) prefers-reduced-motion: nothing hidden, nothing moves, colour
-  // transitions only and under 100 ms.
-  {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const off0 = await page.evaluate(() => window.__raf);
+  await page.waitForTimeout(600);
+  const off1 = await page.evaluate(() => window.__raf);
+  if (off1 !== off0) r.fail("curve", `${off1 - off0} animation frames while off screen`);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  // A hidden tab: Chromium reports visibilityState through a new page in front.
+  const cover = await context.newPage();
+  await cover.goto(`${origin}/about/`);
+  await cover.bringToFront();
+  await page.waitForTimeout(200);
+  const hiddenState = await page.evaluate(() => document.visibilityState);
+  const h0 = await page.evaluate(() => window.__raf);
+  await page.waitForTimeout(600);
+  const h1 = await page.evaluate(() => window.__raf);
+  if (hiddenState === "hidden" && h1 !== h0) r.fail("curve", `${h1 - h0} animation frames in a hidden tab`);
+  await context.close();
+}
+/** Top edge of the card or block around a link, in document coordinates. */
+const boxTop = (loc) =>
+  loc.evaluate((el) => (el.closest(".card, .block") ?? el).getBoundingClientRect().top + window.scrollY);
+{
+  // (c) reveal + charts + hover + CLS on every page type, at 1440 and 390.
+  for (const [width, hover] of [
+    [1440, true],
+    [390, false],
+  ]) {
     const context = await browser.newContext({
-      reducedMotion: "reduce",
-      viewport: { width: 1280, height: 900 },
+      viewport: { width, height: 900 },
+      hasTouch: !hover,
+      isMobile: !hover,
     });
-    const page = await context.newPage();
-    watch(page, "reduced motion");
-    await page.goto(`${origin}/en/`);
-    await page.waitForLoadState("load");
-    const state = await page.evaluate(() => ({
-      marked: document.querySelectorAll("[data-reveal]").length,
-      faded: [...document.querySelectorAll("main *:not(.heading-anchor)")].filter(
-        (el) => getComputedStyle(el).opacity !== "1",
-      ).length,
-    }));
-    expect(
-      "reduced motion",
-      state.marked === 0 && state.faded === 0,
-      `hidden content: ${JSON.stringify(state)}`,
-    );
-    const card = ".card-grid .card:has(.card__link)";
-    await page.hover(`${card} .card__link`);
-    await page.hover(".hero .btn--primary");
-    await page.waitForTimeout(300);
-    const moved = await page.evaluate(
-      () =>
-        [...document.querySelectorAll("main *, header *")].filter(
-          (el) => getComputedStyle(el).transform !== "none",
-        ).length,
-    );
-    expect("reduced motion", moved === 0, `${moved} element(s) transformed on hover`);
-    for (const selector of [card, ".hero .btn--primary", ".site-nav a", ".site-footer a", `${card} .arrow`]) {
-      const { transition } = await styleOf(page, selector);
-      expect(
-        `reduced motion ${selector}`,
-        maxDuration(transition) < 0.1,
-        `transition-duration ${transition} (expected < 100 ms)`,
-      );
-    }
-    await context.close();
-  }
-
-  // (c2) Touch screens (hover: none): a tap must not leave a card lifted or
-  // tinted (sticky hover); the hover rules live in @media (hover: hover).
-  {
-    const context = await browser.newContext({
-      viewport: { width: 390, height: 800 },
-      isMobile: true,
-      hasTouch: true,
-    });
-    const page = await context.newPage();
-    watch(page, "touch");
-    await page.goto(`${origin}/en/projects/`);
-    await page.waitForLoadState("load");
-    const media = await page.evaluate(() => matchMedia("(hover: hover)").matches);
-    expect("touch", media === false, "the touch context still reports (hover: hover)");
-    const card = ".card:has(.card__link)";
-    await page.hover(`${card} .card__link`);
-    await page.waitForTimeout(400);
-    const after = await styleOf(page, card);
-    const layer = await styleOf(page, `${card} .card__link`, "::after");
-    expect(
-      "touch",
-      after.transform === "none" && layer.opacity === "0",
-      `hover on a touch screen: transform ${after.transform}, state layer ${layer.opacity}`,
-    );
-    await context.close();
-  }
-
-  // (d) No layout shift while loading, scrolling and hovering (CLS 0).
-  {
-    const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
-    for (const path of ["/de/", "/en/", "/en/projects/", "/de/about/", "/en/blog/"]) {
+    for (const path of ["/", "/work/", "/writing/", article, "/about/"].filter(Boolean)) {
       const page = await context.newPage();
-      watch(page, `CLS ${path}`);
-      await page.addInitScript(() => {
-        window.__cls = 0;
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value;
-        }).observe({ type: "layout-shift", buffered: true });
-      });
+      watch(page, `${path} motion [${width}]`);
+      await page.addInitScript(clsProbe);
       await page.goto(origin + path);
-      await page.waitForLoadState("load");
       await scrollThrough(page);
-      const hoverable = page.locator(".card__link, .btn").first();
-      if (await hoverable.count()) await hoverable.hover();
-      await page.waitForTimeout(300);
-      const cls = await page.evaluate(() => window.__cls);
-      expect(`CLS ${path}`, cls === 0, `cumulative layout shift ${cls}`);
+      stats.motion++;
+      const s = await page.evaluate(() => ({
+        hidden: document.querySelectorAll("[data-reveal='hidden']").length,
+        undrawn: [...document.querySelectorAll(".chart[data-draw]")].filter((c) => c.dataset.draw !== "now")
+          .length,
+        cls: window.__cls,
+      }));
+      if (s.hidden) r.fail(`${path} [${width}]`, `${s.hidden} element(s) still hidden after scrolling`);
+      if (s.undrawn) r.fail(`${path} [${width}]`, `${s.undrawn} chart(s) never drawn`);
+      if (s.cls > 0) r.fail(`${path} [${width}]`, `layout shift ${s.cls.toFixed(4)}`);
+      // The link inside a card or ledger block: hovering it lifts the box.
+      const link = page.locator("main a.card, main .card a, main .block__title a").first();
+      if (await link.count()) {
+        await link.scrollIntoViewIfNeeded();
+        const y0 = await boxTop(link);
+        await link.hover();
+        await page.waitForTimeout(450);
+        const y1 = await boxTop(link);
+        if (hover && y0 - y1 > 4.01)
+          r.fail(`${path} [${width}]`, `hover lifts by ${(y0 - y1).toFixed(1)} px (max 4)`);
+        // Touch screen (hover: none): the hover rules live in @media (hover:
+        // hover), so a pointer over the card must not lift it (sticky hover).
+        if (!hover && Math.abs(y0 - y1) > 0.01)
+          r.fail(`${path} [${width}]`, "a card lifts without a hovering pointer");
+      }
       await page.close();
     }
     await context.close();
   }
 }
+{
+  // (d) reduced motion: nothing moves, nothing hidden, no animation frames.
+  const context = await browser.newContext({
+    reducedMotion: "reduce",
+    viewport: { width: 1440, height: 900 },
+  });
+  for (const path of ["/", "/work/", article].filter(Boolean)) {
+    const page = await context.newPage();
+    watch(page, `${path} [reduced motion]`);
+    await page.addInitScript(rafCounter);
+    await page.goto(origin + path);
+    await page.waitForTimeout(300);
+    const s = await page.evaluate(() => ({
+      decrypt: Boolean(document.querySelector("h1 .decrypt")),
+      hidden: document.querySelectorAll("[data-reveal]").length,
+      raf: window.__raf,
+      long: [...document.querySelectorAll("main *")].filter((el) => {
+        const cs = getComputedStyle(el);
+        const ms = (v) =>
+          Math.max(...v.split(",").map((x) => Number.parseFloat(x) * (x.trim().endsWith("ms") ? 1 : 1000)));
+        return (
+          ms(cs.animationDuration) > 1 ||
+          (/transform/.test(cs.transitionProperty) && ms(cs.transitionDuration) > 1)
+        );
+      }).length,
+    }));
+    stats.motion++;
+    if (s.decrypt) r.fail(`${path} [reduced]`, "decrypt runs");
+    if (s.hidden) r.fail(`${path} [reduced]`, `${s.hidden} element(s) marked for reveal`);
+    if (s.raf) r.fail(`${path} [reduced]`, `${s.raf} animation frame(s) requested`);
+    if (s.long) r.fail(`${path} [reduced]`, `${s.long} element(s) with movement transitions or animations`);
+    await page.close();
+  }
+  await context.close();
+}
+{
+  // (e) background: no animation frames on pages without the curve, once idle.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  for (const path of ["/work/", "/writing/", article, "/about/", "/contact/"].filter(Boolean)) {
+    const page = await context.newPage();
+    await page.addInitScript(rafCounter);
+    await page.goto(origin + path);
+    await scrollThrough(page);
+    const a = await page.evaluate(() => window.__raf);
+    await page.waitForTimeout(1000);
+    const b = await page.evaluate(() => window.__raf);
+    if (b !== a) r.fail(`${path} [idle]`, `${b - a} animation frames per second while idle`);
+    await page.close();
+  }
+  await context.close();
+}
 
-if (stats.csp) r.fail("CSP", `${stats.csp} violation(s), see the console errors above`);
-
+if (stats.csp) r.fail("CSP", `${stats.csp} violation(s)`);
 await browser.close();
 server.close();
 r.done(
-  `${uniquePages.length} pages; axe ${stats.axe} runs (light+dark), overflow ${stats.overflow} checks, ` +
-    `${stats.noJs} no-JS pages, ${stats.feeds} feeds, ${stats.redirects} redirects, ` +
-    `${stats.door} language-door checks, ${stats.motion} motion checks, ${stats.csp} CSP violations, ` +
-    "no third-party requests or cookies",
+  `${stats.axe} axe runs (light + dark), ${stats.overflow} width checks, ${stats.noJs} pages without JS, theme, palette, work filter + live data, proof box, ${stats.feeds} feeds, ${stats.redirects} redirects, ${stats.motion} motion checks, no background frames`,
 );

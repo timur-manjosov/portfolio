@@ -1,0 +1,57 @@
+---
+/**
+ * The hero figure (R7 §3): the elliptic curve y² = x³ − x + 1 with P, Q,
+ * the chord, the mirror line and R = P + Q. Rendered at build time for
+ * t = 0 (src/lib/curve.ts), so it is a complete still image without JS;
+ * src/scripts/curve.ts moves P with the same functions while the figure is
+ * on screen and the tab is visible, and never under reduced motion.
+ */
+import { curvePath, svgFrame, VIEW } from "../lib/curve";
+import { t } from "../text";
+
+const f = svgFrame(0);
+const axisY = (VIEW.H / 2).toFixed(2);
+const r = 6;
+---
+
+<figure class="curve" data-curve>
+  <svg
+    class="curve__svg"
+    viewBox={`0 0 ${VIEW.W} ${VIEW.H}`}
+    role="img"
+    aria-labelledby="curve-title curve-desc"
+    focusable="false"
+  >
+    <title id="curve-title">{t["hero.curveTitle"]}</title>
+    <desc id="curve-desc">{t["hero.curve"]}</desc>
+    <defs>
+      <linearGradient id="curve-gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="curve__stop-1"></stop>
+        <stop offset="0.5" class="curve__stop-2"></stop>
+        <stop offset="1" class="curve__stop-3"></stop>
+      </linearGradient>
+    </defs>
+    <line class="curve__axis" x1="0" x2={VIEW.W} y1={axisY} y2={axisY}></line>
+    <path class="curve__path" d={curvePath()}></path>
+    <line class="curve__chord" data-chord x1={f.c0.x} y1={f.c0.y} x2={f.c1.x} y2={f.c1.y}></line>
+    <line class="curve__mirror" data-mirror x1={f.minusR.x} y1={f.minusR.y} x2={f.R.x} y2={f.R.y}></line>
+    <circle class="curve__ghost" data-minus-r cx={f.minusR.x} cy={f.minusR.y} r={r - 2}></circle>
+    <g class="curve__point" data-point="P">
+      <circle cx={f.P.x} cy={f.P.y} r={r}></circle>
+      <text x={f.P.x - 14} y={f.P.y - 12}>P</text>
+    </g>
+    <g class="curve__point" data-point="Q">
+      <circle cx={f.Q.x} cy={f.Q.y} r={r}></circle>
+      <text x={f.Q.x + 10} y={f.Q.y + 24}>Q</text>
+    </g>
+    <g class="curve__point curve__point--r" data-point="R">
+      <circle cx={f.R.x} cy={f.R.y} r={r + 1}></circle>
+      <text x={f.R.x + 12} y={f.R.y + 22}>R</text>
+    </g>
+  </svg>
+  <figcaption class="curve__caption">{t["hero.caption"]}</figcaption>
+</figure>
+
+<script>
+  import "../scripts/curve.ts";
+</script>

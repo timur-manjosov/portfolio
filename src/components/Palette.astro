@@ -1,0 +1,74 @@
+---
+/**
+ * Command palette (Ctrl/⌘ K): search over /search-index.json plus a few
+ * commands. A native <dialog> opened with showModal(): the rest of the page
+ * is inert, Esc closes it, focus returns to the opener. Its content is only
+ * ever filled with textContent (src/scripts/palette.ts). Without JS the
+ * button that opens it stays hidden and nothing here is ever shown.
+ */
+import { TOPICS } from "../data/topics";
+import { t } from "../text";
+import Icon from "./Icon.astro";
+
+const commands = [
+  { href: "/", label: t["nav.home"] },
+  { href: "/work/", label: t["nav.work"] },
+  { href: "/writing/", label: t["nav.writing"] },
+  ...TOPICS.map((topic) => ({ href: `/writing/${topic.id}/`, label: `${t["nav.writing"]}: ${topic.label}` })),
+  { href: "/about/", label: t["nav.about"] },
+  { href: "/about/#now", label: t["now.title"] },
+  { href: "/contact/", label: t["nav.contact"] },
+];
+---
+
+<dialog
+  id="palette"
+  class="palette"
+  aria-label={t["palette.label"]}
+  data-palette
+  data-msg-none={t["palette.none"]}
+  data-msg-loading={t["palette.loading"]}
+  data-msg-error={t["palette.error"]}
+  data-msg-results={t["palette.results"]}
+  data-msg-count={t["palette.count"]}
+>
+  <div class="palette__bar">
+    <Icon name="search" />
+    <input
+      class="palette__input"
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="palette-list"
+      aria-autocomplete="list"
+      aria-label={t["palette.input"]}
+      placeholder={t["palette.placeholder"]}
+      autocomplete="off"
+      spellcheck="false"
+      data-palette-input
+    />
+    <button type="button" class="palette__close" data-palette-close>
+      <span aria-hidden="true">esc</span><span class="visually-hidden">{t["palette.close"]}</span>
+    </button>
+  </div>
+  <ul id="palette-list" class="palette__list" role="listbox" aria-label={t["palette.label"]} data-palette-list>
+    {
+      commands.map((c, i) => (
+        <li role="option" id={`palette-cmd-${i}`} aria-selected="false" data-href={c.href} data-kind="command">
+          <span class="palette__kind">{t["palette.go"]}</span>
+          <span class="palette__label">{c.label}</span>
+        </li>
+      ))
+    }
+    <li role="option" id="palette-theme" aria-selected="false" data-action="theme" data-kind="command">
+      <span class="palette__kind">{t["palette.action"]}</span>
+      <span class="palette__label">{t["palette.theme"]}</span>
+    </li>
+  </ul>
+  <p class="palette__status" role="status" data-palette-status></p>
+  <p class="palette__hint" aria-hidden="true">{t["palette.hint"]}</p>
+</dialog>
+
+<script>
+  import "../scripts/palette.ts";
+</script>

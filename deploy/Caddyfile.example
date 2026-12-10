@@ -11,13 +11,12 @@ www.timurmanjosov.com {
 }
 
 timurmanjosov.com {
-	# Release directory; deploy/apply-on-server.sh flips this symlink.
+	# Release directory; the deploy scripts flip this symlink.
 	root * /srv/www/timurmanjosov.com/current
 	encode zstd gzip
 
-	# Security headers. Strict CSP without 'unsafe-inline' and, unlike the
-	# previous config, without a script hash: the theme-init script is an
-	# external file now (docs/adr/0001-stack.md).
+	# Security headers. Strict CSP without 'unsafe-inline' and without
+	# hashes: every script and stylesheet is an external file.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
@@ -31,79 +30,169 @@ timurmanjosov.com {
 
 	# Caching. Astro puts every CSS/JS/font file under /_astro/ with a content
 	# hash in its name, so those can be cached forever. Everything else is
-	# revalidated (file_server sends ETag/Last-Modified), except the language
-	# door below, which must never be cached.
+	# revalidated (file_server sends ETag/Last-Modified), except the GitHub
+	# data below, which may be a few minutes old.
 	@hashed path /_astro/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
-	@unhashed not path /_astro/* /
+	@unhashed not path /_astro/* /data/github.json
 	header @unhashed Cache-Control "public, max-age=0, must-revalidate"
 
-	# Language door: / answers 302 by the FIRST Accept-Language
-	# entry (browsers sort by preference): /de/ if it matches, else
-	# /en/ (also for "*" and a missing header). Only / does this;
-	# every /de/… and /en/… URL is served as is. The response depends on a
-	# request header, so it carries Vary and is never cached.
-	@door path /
-	header @door {
-		Cache-Control "no-store"
-		Vary "Accept-Language"
+	# GitHub data: exactly this one path comes from the data directory next
+	# to the releases, which only the refresh service (user goldbug) writes.
+	# The security headers above apply to it as to every other response.
+	@githubdata path /data/github.json
+	header @githubdata Cache-Control "public, max-age=300"
+	handle @githubdata {
+		root * /srv/www/timurmanjosov.com/data
+		rewrite * /github.json
+		file_server
 	}
-	@door_match {
-		path /
-		header_regexp Accept-Language "(?i)^de(-[a-z0-9]+)*([;, ]|$)"
-	}
-	@door_default {
-		path /
-		not header_regexp Accept-Language "(?i)^de(-[a-z0-9]+)*([;, ]|$)"
-	}
-	redir @door_match /de/ 302
-	redir @door_default /en/ 302
 
 	# Web Key Directory for the OpenPGP key (only relevant once a key is
 	# published under /.well-known/openpgpkey/, see docs/DEPLOY.md).
 	@wkd path /.well-known/openpgpkey/*
 	header @wkd Access-Control-Allow-Origin "*"
 
-	# Old URLs → new URLs (redirect table: deploy/site-config.json,
-	# documented in docs/DEPLOY.md). 301 = permanent move, 302 = convenience
-	# path whose language target may change later.
+	# Old URLs → new URLs (redirect table: deploy/site-config.json). All
+	# 301: every legacy URL answers 200 or exactly one 301 to a page that
+	# answers 200 (npm run check:legacy-urls).
 	redir /index.html / 301
-	redir /lab /en/projects/ 301
-	redir /lab/ /en/projects/ 301
-	redir /lab/index.html /en/projects/ 301
+	redir /lab /work/ 301
+	redir /lab/ /work/ 301
+	redir /lab/index.html /work/ 301
 	redir /assets/images/og-image.png /images/og-default.png 301
 	redir /assets/images/favicon.svg /favicon.svg 301
 	redir /assets/images/favicon-32.png /images/favicon-32.png 301
 	redir /assets/images/favicon-16.png /images/favicon-16.png 301
 	redir /assets/images/apple-touch-icon.png /apple-touch-icon.png 301
-	redir /about /en/about/ 302
-	redir /about/ /en/about/ 302
-	redir /projects /en/projects/ 302
-	redir /projects/ /en/projects/ 302
-	redir /blog /en/blog/ 302
-	redir /blog/ /en/blog/ 302
-	redir /now /en/now/ 302
-	redir /now/ /en/now/ 302
-	redir /uses /en/uses/ 302
-	redir /uses/ /en/uses/ 302
-	redir /links /en/links/ 302
-	redir /links/ /en/links/ 302
-	redir /contact /en/contact/ 302
-	redir /contact/ /en/contact/ 302
-	redir /search /en/search/ 302
-	redir /search/ /en/search/ 302
-	redir /privacy /en/privacy/ 302
-	redir /privacy/ /en/privacy/ 302
-	redir /de/projects/octo /de/projects/ 301
-	redir /de/projects/octo/ /de/projects/ 301
-	redir /en/projects/octo /en/projects/ 301
-	redir /en/projects/octo/ /en/projects/ 301
-	redir /feed.xml /en/feed.xml 301
-	redir /rss.xml /en/feed.xml 301
+	redir /about /about/ 301
+	redir /projects /work/ 301
+	redir /projects/ /work/ 301
+	redir /blog /writing/ 301
+	redir /blog/ /writing/ 301
+	redir /now /about/#now 301
+	redir /now/ /about/#now 301
+	redir /uses /about/#what-i-work-with 301
+	redir /uses/ /about/#what-i-work-with 301
+	redir /links /contact/ 301
+	redir /links/ /contact/ 301
+	redir /contact /contact/ 301
+	redir /search /writing/ 301
+	redir /search/ /writing/ 301
+	redir /privacy /privacy/ 301
+	redir /rss.xml /feed.xml 301
+	redir /de / 301
+	redir /de/ / 301
+	redir /de/about/ /about/ 301
+	redir /de/now/ /about/#now 301
+	redir /de/uses/ /about/#what-i-work-with 301
+	redir /de/links/ /contact/ 301
+	redir /de/contact/ /contact/ 301
+	redir /de/privacy/ /privacy/ 301
+	redir /de/imprint/ /imprint/ 301
+	redir /de/search/ /writing/ 301
+	redir /de/projects/ /work/ 301
+	redir /de/blog/ /writing/ 301
+	redir /de/blog/archive/ /writing/ 301
+	redir /de/blog/tags/ /writing/ 301
+	redir /de/about/index.md /about/index.md 301
+	redir /de/now/index.md /about/index.md 301
+	redir /de/uses/index.md /about/index.md 301
+	redir /de/blog/tags/* /writing/ 301
+	redir /de/blog/series/* /writing/ 301
+	redir /de/feed.xml /feed.xml 301
+	redir /de/blog/category/tech/ /writing/computer-science/ 301
+	redir /de/blog/category/tech/feed.xml /writing/computer-science/feed.xml 301
+	redir /de/blog/category/theory/ /writing/computer-science/ 301
+	redir /de/blog/category/theory/feed.xml /writing/computer-science/feed.xml 301
+	redir /de/blog/category/math-crypto/ /writing/mathematics/ 301
+	redir /de/blog/category/math-crypto/feed.xml /writing/mathematics/feed.xml 301
+	redir /de/blog/category/blockchain/ /writing/cryptography/ 301
+	redir /de/blog/category/blockchain/feed.xml /writing/cryptography/feed.xml 301
+	redir /de/blog/category/opinion/ /writing/opinions/ 301
+	redir /de/blog/category/opinion/feed.xml /writing/opinions/feed.xml 301
+	redir /de/blog/category/notes/ /writing/ 301
+	redir /de/blog/category/notes/feed.xml /feed.xml 301
+	redir /de/blog/bitcoin-was-in-den-naechsten-jahrzehnten-entschieden-wird/ /writing/bitcoin-what-gets-decided-in-the-coming-decades/ 301
+	redir /de/blog/bitcoin-was-in-den-naechsten-jahrzehnten-entschieden-wird/index.md /writing/bitcoin-what-gets-decided-in-the-coming-decades/index.md 301
+	redir /de/blog/content-security-policy-statische-seiten/ /writing/content-security-policy-static-sites/ 301
+	redir /de/blog/content-security-policy-statische-seiten/index.md /writing/content-security-policy-static-sites/index.md 301
+	redir /de/blog/doppelausgabe-whitepaper-nachgerechnet/ /writing/double-spend-race-recomputed/ 301
+	redir /de/blog/doppelausgabe-whitepaper-nachgerechnet/index.md /writing/double-spend-race-recomputed/index.md 301
+	redir /de/blog/elliptische-kurven-gruppengesetz/ /writing/elliptic-curve-group-law/ 301
+	redir /de/blog/elliptische-kurven-gruppengesetz/index.md /writing/elliptic-curve-group-law/index.md 301
+	redir /de/blog/subset-sum-np-vollstaendig-und-leicht/ /writing/subset-sum-np-complete-and-often-easy/ 301
+	redir /de/blog/subset-sum-np-vollstaendig-und-leicht/index.md /writing/subset-sum-np-complete-and-often-easy/index.md 301
+	redir /de/projects/aporia/ /work/aporia/ 301
+	redir /de/projects/aporia/index.md /work/aporia/index.md 301
+	redir /de/projects/aura/ /work/aura/ 301
+	redir /de/projects/aura/index.md /work/aura/index.md 301
+	redir /de/projects/epiphyte/ /work/epiphyte/ 301
+	redir /de/projects/epiphyte/index.md /work/epiphyte/index.md 301
+	redir /de/projects/saeculum/ /work/saeculum/ 301
+	redir /de/projects/saeculum/index.md /work/saeculum/index.md 301
+	redir /de/projects/gauss-trainer/ /work/ 301
+	redir /de/projects/gauss-trainer/index.md /work/ 301
+	redir /de/projects/vector-calculator/ /work/ 301
+	redir /de/projects/vector-calculator/index.md /work/ 301
+	redir /de/projects/octo /work/ 301
+	redir /de/projects/octo/ /work/ 301
+	redir /en / 301
+	redir /en/ / 301
+	redir /en/about/ /about/ 301
+	redir /en/now/ /about/#now 301
+	redir /en/uses/ /about/#what-i-work-with 301
+	redir /en/links/ /contact/ 301
+	redir /en/contact/ /contact/ 301
+	redir /en/privacy/ /privacy/ 301
+	redir /en/imprint/ /imprint/ 301
+	redir /en/search/ /writing/ 301
+	redir /en/projects/ /work/ 301
+	redir /en/blog/ /writing/ 301
+	redir /en/blog/archive/ /writing/ 301
+	redir /en/blog/tags/ /writing/ 301
+	redir /en/about/index.md /about/index.md 301
+	redir /en/now/index.md /about/index.md 301
+	redir /en/uses/index.md /about/index.md 301
+	redir /en/blog/tags/* /writing/ 301
+	redir /en/blog/series/* /writing/ 301
+	redir /en/feed.xml /feed.xml 301
+	redir /en/blog/category/tech/ /writing/computer-science/ 301
+	redir /en/blog/category/tech/feed.xml /writing/computer-science/feed.xml 301
+	redir /en/blog/category/theory/ /writing/computer-science/ 301
+	redir /en/blog/category/theory/feed.xml /writing/computer-science/feed.xml 301
+	redir /en/blog/category/math-crypto/ /writing/mathematics/ 301
+	redir /en/blog/category/math-crypto/feed.xml /writing/mathematics/feed.xml 301
+	redir /en/blog/category/blockchain/ /writing/cryptography/ 301
+	redir /en/blog/category/blockchain/feed.xml /writing/cryptography/feed.xml 301
+	redir /en/blog/category/opinion/ /writing/opinions/ 301
+	redir /en/blog/category/opinion/feed.xml /writing/opinions/feed.xml 301
+	redir /en/blog/category/notes/ /writing/ 301
+	redir /en/blog/category/notes/feed.xml /feed.xml 301
+	redir /en/blog/bitcoin-what-gets-decided-in-the-coming-decades/ /writing/bitcoin-what-gets-decided-in-the-coming-decades/ 301
+	redir /en/blog/bitcoin-what-gets-decided-in-the-coming-decades/index.md /writing/bitcoin-what-gets-decided-in-the-coming-decades/index.md 301
+	redir /en/blog/double-spend-race-recomputed/ /writing/double-spend-race-recomputed/ 301
+	redir /en/blog/double-spend-race-recomputed/index.md /writing/double-spend-race-recomputed/index.md 301
+	redir /en/blog/elliptic-curve-group-law/ /writing/elliptic-curve-group-law/ 301
+	redir /en/blog/elliptic-curve-group-law/index.md /writing/elliptic-curve-group-law/index.md 301
+	redir /en/projects/aporia/ /work/aporia/ 301
+	redir /en/projects/aporia/index.md /work/aporia/index.md 301
+	redir /en/projects/aura/ /work/aura/ 301
+	redir /en/projects/aura/index.md /work/aura/index.md 301
+	redir /en/projects/epiphyte/ /work/epiphyte/ 301
+	redir /en/projects/epiphyte/index.md /work/epiphyte/index.md 301
+	redir /en/projects/saeculum/ /work/saeculum/ 301
+	redir /en/projects/saeculum/index.md /work/saeculum/index.md 301
+	redir /en/projects/gauss-trainer/ /work/ 301
+	redir /en/projects/gauss-trainer/index.md /work/ 301
+	redir /en/projects/vector-calculator/ /work/ 301
+	redir /en/projects/vector-calculator/index.md /work/ 301
+	redir /en/projects/octo /work/ 301
+	redir /en/projects/octo/ /work/ 301
 
 	file_server
 
-	# Helpful 404 pages, per language; the status stays 404.
+	# The 404 page ("Ciphertext not found."); the status stays 404.
 	handle_errors 404 {
 		header {
 			Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -116,12 +205,8 @@ timurmanjosov.com {
 			-Server
 		}
 		header Cache-Control "no-store"
-		@de path /de/*
-		rewrite @de /de/404/index.html
-		@en path /en/*
-		rewrite @en /en/404/index.html
-		@other not path /de/* /en/*
-		rewrite @other /404.html
+		root * /srv/www/timurmanjosov.com/current
+		rewrite * /404.html
 		file_server
 	}
 }

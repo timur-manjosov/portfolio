@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source for security headers and redirects. Used by tools/caddy-site-block.mjs (Caddyfile.example / Caddyfile.proposed) and by tools/serve.mjs (the local test server that check-browser.mjs runs against). Change it here, regenerate, never edit the generated Caddy block by hand.",
+  "$comment": "Single source for security headers, redirects and the GitHub data path. Used by tools/caddy-site-block.mjs (Caddyfile.example / Caddyfile.proposed), tools/serve.mjs (the local test server) and tools/check-legacy-urls.mjs. Change it here, regenerate, never edit the generated Caddy block by hand.",
   "headers": {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
@@ -14,27 +14,10 @@
     "branches": ["main"],
     "keep": 5
   },
-  "languageDoor": {
-    "$comment": "Only `path` redirects by language (docs/DECISIONS.md R2-D2). The first Accept-Language entry decides: if it matches `acceptLanguage` (case-insensitive; here German: de, de-DE, de-AT, DE, …) → `match`; anything else, `*` or no header → `default`. Browsers send their languages sorted by priority, so the first entry is the preferred one. To make German the default: acceptLanguage `^en(-[a-z0-9]+)*([;, ]|$)`, match `/en/`, default `/de/`. Then run `npm run caddy:example`.",
-    "path": "/",
-    "acceptLanguage": "^de(-[a-z0-9]+)*([;, ]|$)",
-    "match": "/de/",
-    "default": "/en/",
-    "status": 302,
-    "tests": [
-      ["de", "/de/"],
-      ["de-DE,de;q=0.9,en;q=0.8", "/de/"],
-      ["en-US,en;q=0.9,de;q=0.8", "/en/"],
-      ["fr-FR", "/en/"],
-      ["-", "/en/"],
-      ["*", "/en/"],
-      ["de-AT", "/de/"],
-      ["DE", "/de/"],
-      ["de-CH,fr;q=0.5", "/de/"],
-      ["en", "/en/"],
-      ["dsb-DE,de;q=0.8", "/en/"],
-      ["fr-FR,de;q=0.9", "/en/"]
-    ]
+  "githubData": {
+    "$comment": "Exactly this path is served from the data directory next to the releases (<web root>/data/github.json), refreshed every 6 h by goldbug-refresh.timer (server/refresh_github.py). Everything else comes from the release.",
+    "path": "/data/github.json",
+    "cacheControl": "public, max-age=300"
   },
   "redirects": [
     {
@@ -45,19 +28,19 @@
     },
     {
       "from": "/lab",
-      "to": "/en/projects/",
+      "to": "/work/",
       "status": 301,
       "reason": "old /lab/ placeholder page"
     },
     {
       "from": "/lab/",
-      "to": "/en/projects/",
+      "to": "/work/",
       "status": 301,
       "reason": "old /lab/ placeholder page"
     },
     {
       "from": "/lab/index.html",
-      "to": "/en/projects/",
+      "to": "/work/",
       "status": 301,
       "reason": "old /lab/ placeholder page"
     },
@@ -65,175 +48,775 @@
       "from": "/assets/images/og-image.png",
       "to": "/images/og-default.png",
       "status": 301,
-      "reason": "OG image URL cached by social networks for already shared links"
+      "reason": "old asset path (Eleventy site)"
     },
     {
       "from": "/assets/images/favicon.svg",
       "to": "/favicon.svg",
       "status": 301,
-      "reason": "old favicon path"
+      "reason": "old asset path (Eleventy site)"
     },
     {
       "from": "/assets/images/favicon-32.png",
       "to": "/images/favicon-32.png",
       "status": 301,
-      "reason": "old favicon path"
+      "reason": "old asset path (Eleventy site)"
     },
     {
       "from": "/assets/images/favicon-16.png",
       "to": "/images/favicon-16.png",
       "status": 301,
-      "reason": "old favicon path"
+      "reason": "old asset path (Eleventy site)"
     },
     {
       "from": "/assets/images/apple-touch-icon.png",
       "to": "/apple-touch-icon.png",
       "status": 301,
-      "reason": "old touch icon path"
+      "reason": "old asset path (Eleventy site)"
     },
     {
       "from": "/about",
-      "to": "/en/about/",
-      "status": 302,
-      "reason": "language-less convenience path"
-    },
-    {
-      "from": "/about/",
-      "to": "/en/about/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/about/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/projects",
-      "to": "/en/projects/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/work/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/projects/",
-      "to": "/en/projects/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/work/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/blog",
-      "to": "/en/blog/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/writing/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/blog/",
-      "to": "/en/blog/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/writing/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/now",
-      "to": "/en/now/",
-      "status": 302,
-      "reason": "nownownow.com convention"
+      "to": "/about/#now",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/now/",
-      "to": "/en/now/",
-      "status": 302,
-      "reason": "nownownow.com convention"
+      "to": "/about/#now",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/uses",
-      "to": "/en/uses/",
-      "status": 302,
-      "reason": "uses.tech convention"
+      "to": "/about/#what-i-work-with",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/uses/",
-      "to": "/en/uses/",
-      "status": 302,
-      "reason": "uses.tech convention"
+      "to": "/about/#what-i-work-with",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/links",
-      "to": "/en/links/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/contact/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/links/",
-      "to": "/en/links/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/contact/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/contact",
-      "to": "/en/contact/",
-      "status": 302,
-      "reason": "language-less convenience path"
-    },
-    {
-      "from": "/contact/",
-      "to": "/en/contact/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/contact/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/search",
-      "to": "/en/search/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/writing/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/search/",
-      "to": "/en/search/",
-      "status": 302,
-      "reason": "language-less convenience path"
+      "to": "/writing/",
+      "status": 301,
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/privacy",
-      "to": "/en/privacy/",
-      "status": 302,
-      "reason": "language-less convenience path"
-    },
-    {
-      "from": "/privacy/",
-      "to": "/en/privacy/",
-      "status": 302,
-      "reason": "language-less convenience path"
-    },
-    {
-      "from": "/de/projects/octo",
-      "to": "/de/projects/",
+      "to": "/privacy/",
       "status": 301,
-      "reason": "project Octo removed (revision 2)"
-    },
-    {
-      "from": "/de/projects/octo/",
-      "to": "/de/projects/",
-      "status": 301,
-      "reason": "project Octo removed (revision 2)"
-    },
-    {
-      "from": "/en/projects/octo",
-      "to": "/en/projects/",
-      "status": 301,
-      "reason": "project Octo removed (revision 2)"
-    },
-    {
-      "from": "/en/projects/octo/",
-      "to": "/en/projects/",
-      "status": 301,
-      "reason": "project Octo removed (revision 2)"
-    },
-    {
-      "from": "/feed.xml",
-      "to": "/en/feed.xml",
-      "status": 301,
-      "reason": "common feed location"
+      "reason": "language-less short path (before R7: 302 to /en/…)"
     },
     {
       "from": "/rss.xml",
-      "to": "/en/feed.xml",
+      "to": "/feed.xml",
       "status": 301,
-      "reason": "common feed location"
+      "reason": "old feed URL"
+    },
+    {
+      "from": "/de",
+      "to": "/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/",
+      "to": "/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/about/",
+      "to": "/about/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/now/",
+      "to": "/about/#now",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/uses/",
+      "to": "/about/#what-i-work-with",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/links/",
+      "to": "/contact/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/contact/",
+      "to": "/contact/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/privacy/",
+      "to": "/privacy/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/imprint/",
+      "to": "/imprint/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/search/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/archive/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/tags/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/about/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/now/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/uses/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/tags/*",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): tag pages are gone"
+    },
+    {
+      "from": "/de/blog/series/*",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): series pages are gone"
+    },
+    {
+      "from": "/de/feed.xml",
+      "to": "/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/category/tech/",
+      "to": "/writing/computer-science/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/tech/feed.xml",
+      "to": "/writing/computer-science/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/theory/",
+      "to": "/writing/computer-science/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/theory/feed.xml",
+      "to": "/writing/computer-science/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/math-crypto/",
+      "to": "/writing/mathematics/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/math-crypto/feed.xml",
+      "to": "/writing/mathematics/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/blockchain/",
+      "to": "/writing/cryptography/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/blockchain/feed.xml",
+      "to": "/writing/cryptography/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/opinion/",
+      "to": "/writing/opinions/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/opinion/feed.xml",
+      "to": "/writing/opinions/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/notes/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/category/notes/feed.xml",
+      "to": "/feed.xml",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/de/blog/bitcoin-was-in-den-naechsten-jahrzehnten-entschieden-wird/",
+      "to": "/writing/bitcoin-what-gets-decided-in-the-coming-decades/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/bitcoin-was-in-den-naechsten-jahrzehnten-entschieden-wird/index.md",
+      "to": "/writing/bitcoin-what-gets-decided-in-the-coming-decades/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/content-security-policy-statische-seiten/",
+      "to": "/writing/content-security-policy-static-sites/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/content-security-policy-statische-seiten/index.md",
+      "to": "/writing/content-security-policy-static-sites/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/doppelausgabe-whitepaper-nachgerechnet/",
+      "to": "/writing/double-spend-race-recomputed/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/doppelausgabe-whitepaper-nachgerechnet/index.md",
+      "to": "/writing/double-spend-race-recomputed/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/elliptische-kurven-gruppengesetz/",
+      "to": "/writing/elliptic-curve-group-law/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/elliptische-kurven-gruppengesetz/index.md",
+      "to": "/writing/elliptic-curve-group-law/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/subset-sum-np-vollstaendig-und-leicht/",
+      "to": "/writing/subset-sum-np-complete-and-often-easy/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/blog/subset-sum-np-vollstaendig-und-leicht/index.md",
+      "to": "/writing/subset-sum-np-complete-and-often-easy/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/aporia/",
+      "to": "/work/aporia/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/aporia/index.md",
+      "to": "/work/aporia/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/aura/",
+      "to": "/work/aura/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/aura/index.md",
+      "to": "/work/aura/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/epiphyte/",
+      "to": "/work/epiphyte/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/epiphyte/index.md",
+      "to": "/work/epiphyte/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/saeculum/",
+      "to": "/work/saeculum/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/saeculum/index.md",
+      "to": "/work/saeculum/index.md",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/gauss-trainer/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/gauss-trainer/index.md",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/vector-calculator/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/vector-calculator/index.md",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/de/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/de/projects/octo",
+      "to": "/work/",
+      "status": 301,
+      "reason": "project that never existed (old placeholder)"
+    },
+    {
+      "from": "/de/projects/octo/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "project that never existed (old placeholder)"
+    },
+    {
+      "from": "/en",
+      "to": "/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/",
+      "to": "/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/about/",
+      "to": "/about/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/now/",
+      "to": "/about/#now",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/uses/",
+      "to": "/about/#what-i-work-with",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/links/",
+      "to": "/contact/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/contact/",
+      "to": "/contact/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/privacy/",
+      "to": "/privacy/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/imprint/",
+      "to": "/imprint/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/search/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/archive/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/tags/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/about/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/now/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/uses/index.md",
+      "to": "/about/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/tags/*",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): tag pages are gone"
+    },
+    {
+      "from": "/en/blog/series/*",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): series pages are gone"
+    },
+    {
+      "from": "/en/feed.xml",
+      "to": "/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/category/tech/",
+      "to": "/writing/computer-science/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/tech/feed.xml",
+      "to": "/writing/computer-science/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/theory/",
+      "to": "/writing/computer-science/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/theory/feed.xml",
+      "to": "/writing/computer-science/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/math-crypto/",
+      "to": "/writing/mathematics/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/math-crypto/feed.xml",
+      "to": "/writing/mathematics/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/blockchain/",
+      "to": "/writing/cryptography/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/blockchain/feed.xml",
+      "to": "/writing/cryptography/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/opinion/",
+      "to": "/writing/opinions/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/opinion/feed.xml",
+      "to": "/writing/opinions/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/notes/",
+      "to": "/writing/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/category/notes/feed.xml",
+      "to": "/feed.xml",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2): categories became topics"
+    },
+    {
+      "from": "/en/blog/bitcoin-what-gets-decided-in-the-coming-decades/",
+      "to": "/writing/bitcoin-what-gets-decided-in-the-coming-decades/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/bitcoin-what-gets-decided-in-the-coming-decades/index.md",
+      "to": "/writing/bitcoin-what-gets-decided-in-the-coming-decades/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/double-spend-race-recomputed/",
+      "to": "/writing/double-spend-race-recomputed/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/double-spend-race-recomputed/index.md",
+      "to": "/writing/double-spend-race-recomputed/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/elliptic-curve-group-law/",
+      "to": "/writing/elliptic-curve-group-law/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/blog/elliptic-curve-group-law/index.md",
+      "to": "/writing/elliptic-curve-group-law/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/aporia/",
+      "to": "/work/aporia/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/aporia/index.md",
+      "to": "/work/aporia/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/aura/",
+      "to": "/work/aura/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/aura/index.md",
+      "to": "/work/aura/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/epiphyte/",
+      "to": "/work/epiphyte/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/epiphyte/index.md",
+      "to": "/work/epiphyte/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/saeculum/",
+      "to": "/work/saeculum/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/saeculum/index.md",
+      "to": "/work/saeculum/index.md",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/gauss-trainer/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/gauss-trainer/index.md",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/vector-calculator/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/vector-calculator/index.md",
+      "to": "/work/",
+      "status": 301,
+      "reason": "/en/ before R7 (English only, R7-D2)"
+    },
+    {
+      "from": "/en/projects/octo",
+      "to": "/work/",
+      "status": 301,
+      "reason": "project that never existed (old placeholder)"
+    },
+    {
+      "from": "/en/projects/octo/",
+      "to": "/work/",
+      "status": 301,
+      "reason": "project that never existed (old placeholder)"
     }
   ]
 }

@@ -321,16 +321,13 @@ function frontmatter(file) {
 function scheduledPosts() {
   const today = resolveBuildDay(undefined);
   const out = [];
-  for (const lang of ["de", "en"]) {
-    const dir = `src/content/blog/${lang}`;
-    if (!existsSync(dir)) continue;
-    for (const f of readdirSync(dir).filter((n) => n.endsWith(".md"))) {
-      const fm = frontmatter(join(dir, f));
-      if (fm.draft === true || !fm.date) continue;
-      const date = new Date(fm.date);
-      if (isScheduled(date, today))
-        out.push({ day: date.toISOString().slice(0, 10), id: `${lang}/${f.slice(0, -3)}`, title: fm.title });
-    }
+  const dir = "src/content/blog";
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".md"))) {
+    const fm = frontmatter(join(dir, f));
+    if (fm.draft === true || !fm.date) continue;
+    const date = new Date(fm.date);
+    if (isScheduled(date, today))
+      out.push({ day: date.toISOString().slice(0, 10), id: f.slice(0, -3), title: fm.title });
   }
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
@@ -344,12 +341,10 @@ async function nowWarnings(liveId) {
   )
     return [`/now: the live release's commit is not in this repository, so /now was not compared`];
   const out = [];
-  for (const lang of ["de", "en"]) {
-    const file = `src/content/pages/${lang}/now.md`;
-    if (!existsSync(file)) continue;
+  const file = "src/content/pages/now.md";
+  if (existsSync(file)) {
     const before = await run("git", ["show", `${commit}:${file}`], { capture: true, quiet: true });
-    if (before.code !== 0) continue;
-    const warning = nowUpdateWarning(file, before.out, readFileSync(file, "utf8"));
+    const warning = before.code === 0 ? nowUpdateWarning(file, before.out, readFileSync(file, "utf8")) : null;
     if (warning) out.push(warning);
   }
   return out;
@@ -433,8 +428,8 @@ async function publish() {
 
   const check = [...diff.pages.added, ...diff.pages.changed, ...diff.other.added, ...diff.other.changed]
     .map(urlOf)
-    // "/" is the language door (302), and 404 pages are checked by the script.
-    .filter((u) => u !== "/" && !/(^|\/)404(\.html|\/)$/.test(u))
+    // 404 pages are checked by the script.
+    .filter((u) => !/(^|\/)404(\.html|\/)$/.test(u))
     .slice(0, 300);
   const changes =
     diff.pages.added.length +

@@ -211,7 +211,7 @@ if (opts.dev) {
     if (hits.length) warnings.push(`${hits.length} test value(s) in the output (test-only release)`);
     const review = draftReviewCount();
     if (review)
-      warnings.push(`${review} published text(s) still marked status: draft-review (npm run report:i18n)`);
+      warnings.push(`${review} published text(s) still marked status: draft-review (CONTENT-TODO.md)`);
   }
   for (const w of warnings) console.warn(`⚠ ${w}`);
   console.log(`✓ build (${mode}) → ${opts.outDir}`);

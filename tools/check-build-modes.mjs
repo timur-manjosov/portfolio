@@ -5,8 +5,9 @@
 //   public  with the example file: every private section rendered, imprint
 //           page + footer link, security.txt, /pgp-key.asc
 //   public  with an incomplete imprint: no imprint page, no link
-//   public  with content/<lang>/about-extra.md next to the private file: the
-//           extra text appears on that About page only (convention, R4)
+//   public  with content/en/about-extra.md next to the private file: the
+//           extra text appears on /about/ (convention, R4); content/de/…
+//           is not published (English only, R7)
 //   release refuses: missing file, missing contact.email/legal.controller,
 //           schema errors (with field path), test values (example.invalid)
 //   release --allow-test-values: builds, but reports the test values found in
@@ -48,10 +49,10 @@ const expect = (cond, where, msg) => {
 // 1. public, no private file
 const pub = build("public", []);
 expect(pub.code === 0, "public", `build failed:\n${pub.log}`);
-expect(!existsSync(file(pub, "de/imprint/index.html")), "public", "imprint page exists without private data");
+expect(!existsSync(file(pub, "imprint/index.html")), "public", "imprint page exists without private data");
 expect(!existsSync(file(pub, ".well-known/security.txt")), "public", "security.txt exists without an e-mail");
 expect(!existsSync(file(pub, "pgp-key.asc")), "public", "key file exists without private data");
-for (const p of ["de/contact/index.html", "en/privacy/index.html", "de/index.html"]) {
+for (const p of ["contact/index.html", "privacy/index.html", "index.html"]) {
   const html = text(pub, p);
   expect(!/imprint\//.test(html), `public ${p}`, "links to an imprint");
   expect(
@@ -65,8 +66,8 @@ for (const p of ["de/contact/index.html", "en/privacy/index.html", "de/index.htm
 // 2. public, example file: everything rendered
 const ex = build("example", ["--private", EXAMPLE]);
 expect(ex.code === 0, "example", `build failed:\n${ex.log}`);
-expect(existsSync(file(ex, "de/imprint/index.html")), "example", "imprint page missing");
-expect(/imprint\//.test(text(ex, "en/index.html")), "example", "footer imprint link missing");
+expect(existsSync(file(ex, "imprint/index.html")), "example", "imprint page missing");
+expect(/imprint\//.test(text(ex, "index.html")), "example", "footer imprint link missing");
 expect(
   text(ex, ".well-known/security.txt").includes("Contact: mailto:hello@example.invalid"),
   "example",
@@ -74,18 +75,18 @@ expect(
 );
 expect(text(ex, "pgp-key.asc").includes("BEGIN PGP PUBLIC KEY BLOCK"), "example", "pgp-key.asc");
 expect(
-  /class="[^"]*privacy-controller/.test(text(ex, "de/privacy/index.html")),
+  /class="[^"]*privacy-controller/.test(text(ex, "privacy/index.html")),
   "example",
   "controller section",
 );
-expect(text(ex, "en/about/index.html").includes("Extra (example)"), "example", "about_extra (en) missing");
+expect(text(ex, "about/index.html").includes("Extra (example)"), "example", "about_extra (en) missing");
 expect(
-  text(ex, "de/links/index.html").includes("https://social.example.invalid/@someone"),
+  text(ex, "contact/index.html").includes("https://social.example.invalid/@someone"),
   "example",
-  "account on /links",
+  "account on /contact",
 );
 expect(
-  /"sameAs":\[[^\]]*social\.example\.invalid/.test(text(ex, "en/index.html")),
+  /"sameAs":\[[^\]]*social\.example\.invalid/.test(text(ex, "index.html")),
   "example",
   "account in sameAs",
 );
@@ -93,27 +94,36 @@ expect(
 // 3. incomplete imprint: no page, no link
 const inc = build("incomplete", ["--private", INCOMPLETE]);
 expect(inc.code === 0, "incomplete", `public build with incomplete file failed:\n${inc.log}`);
-expect(!existsSync(file(inc, "de/imprint/index.html")), "incomplete", "imprint page despite missing address");
+expect(!existsSync(file(inc, "imprint/index.html")), "incomplete", "imprint page despite missing address");
 expect(
   inc.log.includes("legal.imprint is incomplete"),
   "incomplete",
   "no warning about the incomplete imprint",
 );
 
-expect(!text(inc, "de/about/index.html").includes("about-extra"), "incomplete", "About extra without a file");
 expect(
-  !text(pub, "de/about/index.html").includes("about-extra"),
+  !text(inc, "about/index.html").includes("Extra (example)"),
+  "incomplete",
+  "About extra without a file",
+);
+expect(
+  !text(pub, "about/index.html").includes("Extra (example)"),
   "public",
   "About extra without private data",
 );
 
 // 3b. about-extra by convention (brief R4 §2.4): a file at
-// content/<lang>/about-extra.md next to the private file is appended to that
-// language's About page without any YAML entry; the other language stays
-// without it.
+// content/en/about-extra.md next to the private file is appended to /about/
+// without any YAML entry. content/de/about-extra.md is reported and not
+// published: the site is English only (R7).
 const CONV = join(OUT, "convention-src");
+mkdirSync(join(CONV, "content/en"), { recursive: true });
 mkdirSync(join(CONV, "content/de"), { recursive: true });
 writeFileSync(join(CONV, "site.private.yaml"), readFileSync(INCOMPLETE, "utf8"));
+writeFileSync(
+  join(CONV, "content/en/about-extra.md"),
+  "## Convention test\n\nThis paragraph comes from content/en/about-extra.md.\n",
+);
 writeFileSync(
   join(CONV, "content/de/about-extra.md"),
   "## Konventionstest\n\nDieser Absatz kommt aus content/de/about-extra.md.\n",
@@ -121,15 +131,16 @@ writeFileSync(
 const conv = build("convention", ["--private", join(CONV, "site.private.yaml")]);
 expect(conv.code === 0, "convention", `build failed:\n${conv.log}`);
 expect(
-  /class="prose about-extra"[\s\S]*Konventionstest/.test(text(conv, "de/about/index.html")),
+  /class="prose"[\s\S]*Convention test/.test(text(conv, "about/index.html")),
   "convention",
-  "content/de/about-extra.md not shown on /de/about/",
+  "content/en/about-extra.md not shown on /about/",
 );
 expect(
-  !text(conv, "en/about/index.html").includes("about-extra"),
+  !/Konventionstest/.test(text(conv, "about/index.html")),
   "convention",
-  "English About got an extra",
+  "content/de/about-extra.md published on an English-only site",
 );
+expect(conv.log.includes("it is not published"), "convention", "no warning about content/de/about-extra.md");
 
 // 4. release refusals
 const cases = [
@@ -178,7 +189,7 @@ expect(!/contains "TODO\("/.test(t.log), "release-test-only", "output contains a
 const leak = build("public-env-fixtures", [], { CONTENT_FIXTURES: "1" });
 expect(leak.code === 0, "public-env-fixtures", `build failed:\n${leak.log.slice(-600)}`);
 expect(
-  !existsSync(file(leak, "de/blog/beispiel-rsa-mathe")),
+  !existsSync(file(leak, "writing/example-rsa-maths")),
   "public-env-fixtures",
   "fixture page built without --fixtures",
 );

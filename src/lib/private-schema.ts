@@ -84,7 +84,8 @@ export const privateFileSchema = z
       })
       .strict()
       .default({}),
-    /** Optional Markdown files appended to the About page, per language. */
+    /** Optional Markdown file appended to the About page. `de` is accepted for
+     *  old private files but not published (English only, R7-D2). */
     about_extra: z.object({ de: relPath.optional(), en: relPath.optional() }).strict().optional(),
     // No server settings here: the web root is read from the live Caddy
     // block at staging time (deploy/apply-on-server.sh), see docs/DEPLOY.md.
@@ -104,5 +105,5 @@ export interface PrivateData {
     controller: { name: string; email: string } | null;
     imprint: { name: string; address: string[]; email: string; phone: string | null } | null;
   };
-  aboutExtra: { de: string | null; en: string | null };
+  aboutExtra: string | null;
 }

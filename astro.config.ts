@@ -3,7 +3,6 @@ import { defineConfig } from "astro/config";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import remarkMath from "remark-math";
 import rehypeArticle from "./src/lib/rehype-article";
-import rehypeFootnoteLang from "./src/lib/rehype-footnote-lang";
 import rehypeHeadingIdsLetter from "./src/lib/rehype-heading-ids-letter";
 import rehypeStripComments from "./src/lib/rehype-strip-comments";
 import rehypeTemml from "./src/lib/rehype-temml";
@@ -24,17 +23,6 @@ export default defineConfig({
   // Plain HTML whitespace semantics (Astro 7's default 'jsx' mode drops
   // spaces between inline elements).
   compressHTML: true,
-  i18n: {
-    locales: ["de", "en"],
-    defaultLocale: "en",
-    routing: {
-      // Every page lives under /de/ or /en/. "/" redirects by the first
-      // Accept-Language entry in Caddy (deploy/site-config.json); the static
-      // src/pages/index.astro is only the script fallback.
-      prefixDefaultLocale: true,
-      redirectToDefaultLocale: false,
-    },
-  },
   markdown: {
     // Prism emits classes; Shiki emits inline style attributes (CSP).
     syntaxHighlight: "prism",
@@ -43,7 +31,6 @@ export default defineConfig({
       remarkPlugins: [remarkMath, remarkImagePolicy],
       rehypePlugins: [
         rehypeStripComments,
-        rehypeFootnoteLang,
         rehypeTemml,
         // Astro adds heading ids after user plugins; the autolinker needs
         // them earlier.
@@ -53,8 +40,7 @@ export default defineConfig({
         // A real, focusable link after each heading, grouped with it in
         // div.heading. Its name is "<Link to this section> <heading>": the
         // first part is a hidden element on every page that renders
-        // Markdown (#heading-anchor-label, translated), so the plugin needs
-        // no language (R6 finding B14).
+        // Markdown (#heading-anchor-label, src/text.ts; R6 finding B14).
         [
           rehypeAutolinkHeadings,
           {

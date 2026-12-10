@@ -2,6 +2,8 @@
 // (and every <loc> in sitemap.xml) must resolve to a file in dist/, and every
 // #fragment must exist as an id on the target page. External links are only
 // counted here; CI checks them with lychee.
+//
+// Also: no link target more than twice on one page (brief §2).
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { htmlFiles, read, rel, reporter } from "./lib.mjs";
@@ -65,4 +67,23 @@ if (existsSync(sitemap)) {
   r.fail("/sitemap.xml", "missing");
 }
 
-r.done(`${checked} internal links/URLs resolve (${external.size} distinct external links, checked in CI)`);
+// No link target more than twice on one page (brief §2): every <a href>
+// counts, the command palette's dialog excepted (its entries are options,
+// not links).
+let pagesChecked = 0;
+for (const file of files) {
+  const html = read(file).replace(/<dialog\b[\s\S]*?<\/dialog>/, "");
+  const count = new Map();
+  for (const m of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) count.set(m[1], (count.get(m[1]) ?? 0) + 1);
+  for (const [href, n] of count)
+    if (n > 2)
+      r.fail(
+        rel(dist, file),
+        `links ${href.length > 80 ? `${href.slice(0, 80)}…` : href} ${n} times (max 2)`,
+      );
+  pagesChecked++;
+}
+
+r.done(
+  `${pagesChecked} pages with no link target more than twice; ${checked} internal links/URLs resolve (${external.size} distinct external links, checked in CI)`,
+);

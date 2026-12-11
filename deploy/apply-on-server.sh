@@ -337,6 +337,9 @@ undo() { # command words, quoted into one line of the revert script
   printf -v line '%q ' "$@"
   UNDO+=("step ${line% }")
 }
+# The echo lines below write shell code into revert.sh: their $ must reach
+# that file unexpanded, so the single quotes are intended.
+# shellcheck disable=SC2016
 write_revert() {
   local f="${SYS_BACKUP}/revert.sh" i
   {

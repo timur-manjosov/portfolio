@@ -169,7 +169,7 @@ for (const b of ledger.blocks) {
     r.fail("second build", `${path} differs`);
 }
 for (const b of again.blocks) {
-  if (!b.ots || b.ots.status !== "confirmed") {
+  if (b.ots?.status !== "confirmed") {
     r.fail("second build", `${b.slug} does not link its confirmed proof`);
     continue;
   }

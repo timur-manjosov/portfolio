@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { berlinDay } from "../src/lib/schedule.ts";
+import { touchUpdated } from "./content-lib.mjs";
 import { validateContent } from "./content-validate.mjs";
 
 function fail(message) {
@@ -82,12 +83,9 @@ if (after === before) {
   console.log("no changes.");
 } else if (collection !== "blog") {
   const today = berlinDay(new Date());
-  const fm = after.match(/^---\n([\s\S]*?)\n---/);
-  if (fm) {
-    const yaml = /^updated:.*$/m.test(fm[1])
-      ? fm[1].replace(/^updated:.*$/m, `updated: ${today}`)
-      : `${fm[1]}\nupdated: ${today}`;
-    after = `---\n${yaml}\n---${after.slice(fm[0].length)}`;
+  const touched = touchUpdated(collection, before, after, today);
+  if (touched !== after) {
+    after = touched;
     writeFileSync(file, after);
     console.log(`saved; updated: ${today}`);
   }

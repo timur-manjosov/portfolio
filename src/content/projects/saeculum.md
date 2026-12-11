@@ -5,7 +5,7 @@ repo: timur-manjosov/saeculum
 stack: [Python]
 started: 2026-06-29
 updated: 2026-08-10
-status: draft-review
+status: ready
 ---
 
 ## What it is about

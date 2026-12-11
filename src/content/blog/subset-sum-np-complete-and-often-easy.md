@@ -4,7 +4,7 @@ description: "Subset Sum is NP-complete, and yet a table solves instances with a
 date: 2026-11-13
 topic: computer-science
 draft: false
-status: draft-review
+status: ready
 ---
 
 Given are integers $a_1, \dots, a_n$ and a target $T$. Is there a selection

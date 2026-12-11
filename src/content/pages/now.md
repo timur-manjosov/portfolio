@@ -3,7 +3,7 @@ title: Now
 description: What I am working on and learning right now. A dated snapshot, not a promise.
 updated: 2026-12-10
 summary: Shipping git-obit 0.2.0, a command line for vector-calculator, and studying mathematics with a focus on cryptography.
-status: draft-review
+status: ready
 ---
 
 - **[git-obit](/work/git-obit/)** reached version 0.2.0 this week: release

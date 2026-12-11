@@ -2,7 +2,7 @@
 title: About
 description: Maths student focusing on cryptography, building software on the side. Who I am, what I build, what I work with and what I am doing now.
 updated: 2026-12-10
-status: draft-review
+status: ready
 ---
 
 I'm Timur. I study mathematics, and I write code when reading about something

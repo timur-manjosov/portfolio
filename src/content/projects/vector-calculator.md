@@ -1,19 +1,18 @@
 ---
 title: vector-calculator
-summary: An object-oriented Python library for vectors of any dimension with the basic operations of linear algebra.
+summary: A small Python library for vectors of any dimension, plus a command-line calculator.
 repo: timur-manjosov/vector-calculator
 stack: [Python]
 started: 2026-06-14
-updated: 2026-06-26
-draft: true
-status: draft-review
+updated: 2026-12-11
+draft: false
+status: ready
 ---
 
 ## What it is about
 
-A small object-oriented Python library: each vector is an object of any
-dimension that performs the basic operations of linear algebra itself.
+A small Python library for vectors of any dimension. Vectors are immutable,
+hashable and fully typed, and there are no runtime dependencies. With integers
+or `fractions.Fraction` as components, arithmetic is exact.
 
-<!-- Candidate from public GitHub repositories (2026-10-26), written from the
-     repository description only. Stage "archived" is a guess (no push since
-     2026-06-26). draft: true until Timur decides. -->
+The `vecalc` command offers every operation in the terminal.

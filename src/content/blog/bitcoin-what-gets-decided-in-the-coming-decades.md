@@ -4,7 +4,7 @@ description: "Bitcoin's open design questions: the security budget after the blo
 date: 2026-11-18
 topic: opinions
 draft: false
-status: draft-review
+status: ready
 ---
 
 <!-- Translation of Timur's German text (prompts/bitcoin-artikel-quelle.md),

@@ -7,7 +7,7 @@ links:
   website: https://aura.timurmanjosov.com/
 started: 2026-07-23
 updated: 2026-10-10
-status: draft-review
+status: ready
 ---
 
 ## What it is about

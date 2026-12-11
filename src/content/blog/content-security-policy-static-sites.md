@@ -4,7 +4,7 @@ description: "What a Content-Security-Policy prevents on a static site, what it 
 date: 2026-11-06
 topic: computer-science
 draft: false
-status: draft-review
+status: ready
 ---
 
 A static site has no server code, no database and no login. That rules out

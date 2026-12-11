@@ -4,7 +4,7 @@ description: "Why adding points on an elliptic curve gives a group, checked on a
 date: 2026-10-30
 topic: mathematics
 draft: false
-status: draft-review
+status: ready
 ---
 
 Elliptic-curve cryptography rests on two operations: adding two points, and

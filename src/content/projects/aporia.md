@@ -4,7 +4,7 @@ summary: A Monte Carlo laboratory for counterintuitive results in probability an
 stack: [Rust, clap, rand_chacha, proptest]
 repo: timur-manjosov/aporia
 updated: 2026-11-10
-status: draft-review
+status: ready
 ---
 
 ## What it is about

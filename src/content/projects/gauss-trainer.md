@@ -7,8 +7,8 @@ links:
   release: https://github.com/timur-manjosov/gauss-trainer/releases
 started: 2026-10-18
 updated: 2026-10-18
-draft: true
-status: draft-review
+draft: false
+status: ready
 ---
 
 ## What it is about

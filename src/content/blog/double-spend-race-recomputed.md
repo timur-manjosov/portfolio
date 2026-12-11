@@ -4,7 +4,7 @@ description: "Section 11 of the Bitcoin white paper recomputed: the tables are r
 date: 2026-10-30
 topic: cryptography
 draft: false
-status: draft-review
+status: ready
 ---
 
 A merchant who accepts a Bitcoin payment waits until the transaction is in a

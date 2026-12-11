@@ -2,7 +2,7 @@
 title: Privacy policy
 description: Which data is processed when you visit timurmanjosov.com, for how long, and what your rights are.
 updated: 2026-12-10
-status: draft-review
+status: ready
 ---
 
 This policy covers timurmanjosov.com. It describes what technically happens

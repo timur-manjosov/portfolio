@@ -4,7 +4,7 @@ summary: Obituaries for deleted code. A git subcommand in Rust that follows ever
 repo: timur-manjosov/git-obit
 stack: [Rust, tree-sitter, gitoxide, clap]
 updated: 2026-12-09
-status: draft-review
+status: ready
 ---
 
 ## What it is about

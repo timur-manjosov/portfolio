@@ -5,7 +5,7 @@ repo: timur-manjosov/epiphyte
 stack: [Python, discord.py]
 started: 2026-07-18
 updated: 2026-10-21
-status: draft-review
+status: ready
 ---
 
 ## What it is about

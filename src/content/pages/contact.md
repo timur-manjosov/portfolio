@@ -2,7 +2,7 @@
 title: Contact
 description: "How to reach me: e-mail, GitHub and an OpenPGP key."
 updated: 2026-12-10
-status: draft-review
+status: ready
 ---
 
 If it's about one of my projects, an issue in its repository on

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="studio-token" content="__CSRF__" />
+    <meta name="studio-preview" content="__PREVIEW__" />
+    <meta name="studio-target" content="__TARGET__" />
+    <title>Gold-Bug Studio</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <p class="brand"><span aria-hidden="true">‡</span> Gold-Bug Studio</p>
+      <p class="bar__meta">
+        <a id="preview" href="/" target="_blank" rel="noopener" hidden>Open preview</a>
+        <span id="target-note"></span>
+      </p>
+    </header>
+
+    <div class="layout">
+      <nav class="side" aria-label="Content">
+        <section>
+          <h2>New</h2>
+          <form id="new-form" class="stack">
+            <label>Type
+              <select name="type">
+                <option value="post">Post</option>
+                <option value="project">Project</option>
+              </select>
+            </label>
+            <label>Title <input name="title" required maxlength="120" /></label>
+            <label data-for="post">Topic <select name="topic" id="topic"></select></label>
+            <label data-for="project" hidden>Repository (owner/name) <input name="repo" /></label>
+            <button type="submit">Create draft</button>
+          </form>
+        </section>
+        <section><h2>Posts</h2><ul id="list-posts" class="list"></ul></section>
+        <section><h2>Projects</h2><ul id="list-projects" class="list"></ul></section>
+        <section><h2>Now</h2><ul id="list-pages" class="list"></ul></section>
+      </nav>
+
+      <main class="main">
+        <p id="empty" class="hint">Choose a text on the left, or create a new one.</p>
+        <form id="editor" class="stack" hidden>
+          <h1 id="editor-title">Editor</h1>
+          <p class="hint" id="editor-path"></p>
+          <label class="visually-hidden" for="text">Markdown</label>
+          <textarea id="text" name="text" spellcheck="true" rows="28"></textarea>
+          <div class="row">
+            <button type="submit">Save</button>
+            <span id="save-state" role="status"></span>
+          </div>
+          <ul id="problems" class="problems" role="alert"></ul>
+        </form>
+
+        <section id="images" class="panel" hidden>
+          <h2>Add an image to this post</h2>
+          <form id="image-form" class="stack">
+            <label>File (PNG, JPEG, WebP or AVIF, at most 5 MB)
+              <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/avif" required />
+            </label>
+            <label>Alt text (what the image shows; required)
+              <input name="alt" required maxlength="250" />
+            </label>
+            <label>File name <input name="name" required maxlength="60" placeholder="figure-1" /></label>
+            <button type="submit">Upload and insert</button>
+            <span id="image-state" role="status"></span>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>Commit and publish</h2>
+          <form id="commit-form" class="row">
+            <label>Commit message <input name="message" required maxlength="100" placeholder="new post on …" /></label>
+            <button type="submit">Commit content</button>
+          </form>
+          <div class="row">
+            <button type="button" id="dry-run">Dry run</button>
+            <button type="button" id="publish" class="danger">Publish</button>
+          </div>
+          <p class="hint">
+            Publishing needs a committed state on main: commit first. Nothing is pushed to GitHub.
+          </p>
+          <pre id="log" class="log" aria-live="polite"></pre>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

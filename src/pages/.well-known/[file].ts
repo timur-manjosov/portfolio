@@ -17,7 +17,7 @@ export const GET: APIRoute = () => {
     `Contact: mailto:${person.email}`,
     `Expires: ${expires.toISOString()}`,
     ...(person.pgp?.keyUrl ? [`Encryption: ${new URL(person.pgp.keyUrl, SITE_URL).href}`] : []),
-    "Preferred-Languages: de, en",
+    "Preferred-Languages: en, de",
     `Canonical: ${SITE_URL}/.well-known/security.txt`,
   ];
   return new Response(`${lines.join("\n")}\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });

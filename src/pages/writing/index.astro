@@ -1,0 +1,36 @@
+---
+import LedgerList from "../../components/LedgerList.astro";
+import Mark from "../../components/Mark.astro";
+import TopicNav from "../../components/TopicNav.astro";
+import Base from "../../layouts/Base.astro";
+import { allPosts, isHidden, postUrl } from "../../lib/content";
+import { ledger } from "../../lib/ledger";
+import { absolute, blogNode, itemList } from "../../lib/seo";
+import { t } from "../../text";
+
+const posts = await allPosts();
+const blocks = await ledger();
+const list = itemList(
+  "/writing/",
+  posts.filter((p) => !isHidden(p)).map((p) => ({ name: p.data.title, url: postUrl(p) })),
+);
+---
+
+<Base
+  title={t["writing.pageTitle"]}
+  description={t["writing.description"]}
+  section="writing"
+  pageType="CollectionPage"
+  mainEntity={`${absolute("/writing/")}#list`}
+  jsonLd={[blogNode(), list]}
+>
+  <div class="container page">
+    <header class="page-head">
+      <Mark text="02 / writing" />
+      <h1 class="page-title">{t["writing.pageTitle"]}</h1>
+      <p class="page-lead">{t["writing.lead"]} <a href="/ledger.json">ledger.json</a></p>
+    </header>
+    <TopicNav posts={posts} current={null} />
+    <LedgerList posts={posts} blocks={blocks} />
+  </div>
+</Base>

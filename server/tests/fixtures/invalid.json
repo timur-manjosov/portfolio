@@ -1,0 +1,934 @@
+{
+  "_note": "Invalid GitHub data, one problem each. server/tests (Python validate) and tools/check-github-data.mjs (TypeScript parseGithubData) must both reject every case; `valid` must pass both.",
+  "valid": {
+    "schema": 1,
+    "generated_at": "2026-12-12T12:00:00Z",
+    "window_weeks": 26,
+    "source": "api",
+    "repos": [
+      {
+        "name": "portfolio",
+        "url": "https://github.com/timur-manjosov/portfolio",
+        "description": "Personal site.",
+        "language": "TypeScript",
+        "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+        "commits": 2,
+        "last_commit": "2026-12-11T10:00:00Z",
+        "recent": [
+          {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "date": "2026-12-11T10:00:00Z",
+            "subject": "feat: one"
+          },
+          {
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "date": "2026-12-05T10:00:00Z",
+            "subject": "fix: two"
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "not-an-object",
+      "python": "top level is not an object",
+      "data": [
+        {
+          "schema": 1,
+          "generated_at": "2026-12-12T12:00:00Z",
+          "window_weeks": 26,
+          "source": "api",
+          "repos": [
+            {
+              "name": "portfolio",
+              "url": "https://github.com/timur-manjosov/portfolio",
+              "description": "Personal site.",
+              "language": "TypeScript",
+              "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+              "commits": 2,
+              "last_commit": "2026-12-11T10:00:00Z",
+              "recent": [
+                {
+                  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "date": "2026-12-11T10:00:00Z",
+                  "subject": "feat: one"
+                },
+                {
+                  "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "date": "2026-12-05T10:00:00Z",
+                  "subject": "fix: two"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extra-top-key",
+      "python": "unexpected top-level keys",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ],
+        "extra": 1
+      }
+    },
+    {
+      "name": "schema-2",
+      "python": "unknown schema version",
+      "data": {
+        "schema": 2,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-generated-at",
+      "python": "bad generated_at",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12 12:00",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "window-52",
+      "python": "window_weeks is not 26",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 52,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-source",
+      "python": "bad source",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "scraped",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "repos-not-list",
+      "python": "repos is not a list",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": {}
+      }
+    },
+    {
+      "name": "extra-repo-key",
+      "python": "unexpected repo keys",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ],
+            "html": "<script>"
+          }
+        ]
+      }
+    },
+    {
+      "name": "name-with-slash",
+      "python": "bad or duplicate name",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "a/b",
+            "url": "https://github.com/timur-manjosov/a/b",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate-name",
+      "python": "bad or duplicate name",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          },
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "foreign-url",
+      "python": "bad url",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://evil.example/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "javascript-url",
+      "python": "bad url",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "javascript:alert(1)",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "long-description",
+      "python": "bad description",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-language",
+      "python": "bad language",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "weekly-25",
+      "python": "bad weekly",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "weekly-negative",
+      "python": "bad weekly",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 1, 2],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "weekly-float",
+      "python": "bad weekly",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.5, 0.5],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "commits-mismatch",
+      "python": "commits != sum",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 3,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-last-commit",
+      "python": "bad last_commit",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "soon",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "too-many-recent",
+      "python": "bad recent",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              },
+              {
+                "sha": "cccccccccccccccccccccccccccccccccccccccc",
+                "date": "2026-12-01T10:00:00Z",
+                "subject": "x"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "short-sha",
+      "python": "bad sha",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "abc",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-commit-date",
+      "python": "bad commit date",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "today",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "long-subject",
+      "python": "bad subject",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "extra-commit-key",
+      "python": "bad commit keys",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one",
+                "url": "x"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "month-13",
+      "python": "bad generated_at",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-13-01T00:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "february-30",
+      "python": "bad last_commit",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-02-30T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T10:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "hour-24",
+      "python": "bad commit date",
+      "data": {
+        "schema": 1,
+        "generated_at": "2026-12-12T12:00:00Z",
+        "window_weeks": 26,
+        "source": "api",
+        "repos": [
+          {
+            "name": "portfolio",
+            "url": "https://github.com/timur-manjosov/portfolio",
+            "description": "Personal site.",
+            "language": "TypeScript",
+            "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            "commits": 2,
+            "last_commit": "2026-12-11T10:00:00Z",
+            "recent": [
+              {
+                "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "date": "2026-12-11T24:00:00Z",
+                "subject": "feat: one"
+              },
+              {
+                "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "date": "2026-12-05T10:00:00Z",
+                "subject": "fix: two"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

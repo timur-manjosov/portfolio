@@ -6,9 +6,9 @@
  *   every indexable page
  *                a WebPage node (WebPage, ProfilePage or CollectionPage) and,
  *                below the home page, a BreadcrumbList (pageGraph, called by
- *                BaseLayout)
- *   posts        BlogPosting + its Blog; listings an ItemList; projects
- *                SoftwareSourceCode (the pages add these themselves)
+ *                the layout)
+ *   articles     BlogPosting + the Blog (/writing/); listings an ItemList;
+ *                projects SoftwareSourceCode (the pages add these themselves)
  *
  * Only what is visible on the page goes in; no FAQ, HowTo, Review or rating
  * markup. `tools/check-seo.mjs` validates required fields, types, that every
@@ -16,8 +16,7 @@
  * match the visible text.
  */
 import { person, profile, SITE_URL, sameAs } from "../data/site";
-import type { Lang } from "../i18n/ui";
-import { ui } from "../i18n/ui";
+import { t } from "../text";
 
 export type JsonLdNode = Record<string, unknown>;
 
@@ -28,14 +27,14 @@ export function absolute(path: string): string {
   return new URL(path, SITE_URL).href;
 }
 
-/** The blog of one language (posts are `isPartOf` it). */
-export const blogId = (lang: Lang) => `${SITE_URL}/${lang}/blog/#blog`;
+/** The blog (/writing/); articles are `isPartOf` it. */
+export const BLOG_ID = `${SITE_URL}/writing/#blog`;
 /** The page node of a URL path. */
 export const pageId = (path: string) => `${absolute(path)}#webpage`;
 export const ref = (id: string) => ({ "@id": id });
 
 /** Global graph nodes, present on every page. `sameAs` comes from the same data as /links. */
-export function globalGraph(lang: Lang): JsonLdNode[] {
+export function globalGraph(): JsonLdNode[] {
   return [
     {
       "@type": "Person",
@@ -43,8 +42,8 @@ export function globalGraph(lang: Lang): JsonLdNode[] {
       name: person.name,
       givenName: person.givenName,
       familyName: person.familyName,
-      url: absolute(`/${lang}/`),
-      description: profile.summary[lang],
+      url: absolute("/"),
+      description: profile.summary,
       affiliation: {
         "@type": "CollegeOrUniversity",
         name: person.university.name,
@@ -61,22 +60,22 @@ export function globalGraph(lang: Lang): JsonLdNode[] {
       "@id": WEBSITE_ID,
       url: `${SITE_URL}/`,
       name: person.name,
-      description: profile.summary.en,
-      inLanguage: ["de", "en"],
+      description: profile.summary,
+      inLanguage: "en",
       author: ref(PERSON_ID),
       publisher: ref(PERSON_ID),
     },
   ];
 }
 
-/** The blog of one language as a node (on the blog index and every post). */
-export function blogNode(lang: Lang): JsonLdNode {
+/** The blog as a node (on /writing/ and every article). */
+export function blogNode(): JsonLdNode {
   return {
     "@type": "Blog",
-    "@id": blogId(lang),
-    name: `${ui[lang]["blog.title"]} – ${person.name}`,
-    url: absolute(`/${lang}/blog/`),
-    inLanguage: lang,
+    "@id": BLOG_ID,
+    name: `${t["writing.pageTitle"]} – ${person.name}`,
+    url: absolute("/writing/"),
+    inLanguage: "en",
     author: ref(PERSON_ID),
     publisher: ref(PERSON_ID),
     isPartOf: ref(WEBSITE_ID),
@@ -106,7 +105,6 @@ export interface Crumb {
 }
 
 export interface PageGraphOptions {
-  lang: Lang;
   path: string;
   name: string;
   description: string;
@@ -123,7 +121,7 @@ export interface PageGraphOptions {
 /** The page node and its breadcrumb trail (BaseLayout adds them to every indexable page). */
 export function pageGraph(o: PageGraphOptions): JsonLdNode[] {
   const url = absolute(o.path);
-  const home = `/${o.lang}/`;
+  const home = "/";
   const isHome = o.path === home;
   const nodes: JsonLdNode[] = [];
   const page: JsonLdNode = {
@@ -132,7 +130,7 @@ export function pageGraph(o: PageGraphOptions): JsonLdNode[] {
     url,
     name: o.name,
     description: o.description,
-    inLanguage: o.lang,
+    inLanguage: "en",
     isPartOf: ref(WEBSITE_ID),
     ...(isHome ? { about: ref(PERSON_ID) } : {}),
     ...(o.mainEntity ? { mainEntity: ref(o.mainEntity) } : {}),

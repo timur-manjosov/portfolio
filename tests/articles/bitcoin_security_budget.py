@@ -1,6 +1,8 @@
-"""Every number of the post "Bitcoin: Was in den nächsten Jahrzehnten
-entschieden wird" (DE) and its translation (EN), recomputed and checked
-against both texts.
+"""Every number of the post "Bitcoin: what gets decided in the coming
+decades", recomputed and checked against its text. The post was written in
+German first; since the English-only relaunch (DECISIONS R7-D2) only the
+English text is published. The German checks stay in this script and run
+when a German copy is passed with --de <file> (git history, main 70176cc).
 
 Standard library only. Two kinds of values:
 
@@ -29,8 +31,8 @@ from itertools import permutations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DE = ROOT / "src/content/blog/de/bitcoin-was-in-den-naechsten-jahrzehnten-entschieden-wird.md"
-EN = ROOT / "src/content/blog/en/bitcoin-what-gets-decided-in-the-coming-decades.md"
+DE: Path | None = None
+EN = ROOT / "src/content/blog/bitcoin-what-gets-decided-in-the-coming-decades.md"
 # Optional: --de <file> --en <file> (to prove the checks fail on a changed copy).
 _args = sys.argv[1:]
 if "--de" in _args:
@@ -159,12 +161,14 @@ def expect(cond: bool, msg: str) -> None:
         failures.append(msg)
 
 
-def contains(md: str, lang: str, phrase: str) -> None:
+def contains(md: str | None, lang: str, phrase: str) -> None:
+    if md is None:  # no German copy given (English-only site)
+        return
     expect(phrase in md, f"[{lang}] missing: {phrase!r}")
 
 
-texts = {"de": DE.read_text(encoding="utf-8"), "en": EN.read_text(encoding="utf-8")}
-de_md, en_md = texts["de"], texts["en"]
+de_md = DE.read_text(encoding="utf-8") if DE else None
+en_md = EN.read_text(encoding="utf-8")
 
 # ---- the security budget ------------------------------------------------------
 expect(reward(4) == 3.125 and per_day["heute"] == 450, "reward/day today")
@@ -185,6 +189,8 @@ for lang, md, head, fmt in (
     ("de", de_md, "Jahr", lambda m: f"~{round(m)} Mio. \\$"),
     ("en", en_md, "Year", lambda m: f"~\\${round(m)}M"),
 ):
+    if md is None:
+        continue
     rows = table(md, head)
     expect(len(rows) == 5, f"[{lang}] table 1 has {len(rows)} rows")
     for row, (year, _) in zip(rows, YEARS.items(), strict=False):
@@ -236,6 +242,8 @@ for lang, md, phrases in (
     ("de", de_md, ["seit 30.03.2026, Schwelle 90 %", "über 74.000 Transaktionen", "Im Juni 2025 unterzeichneten 66 Entwickler", "bei 66 unterzeichnenden", "rund 1,1 Millionen BTC", "zehn bis fünfzehn Jahren"]),
     ("en", en_md, ["since 30 March 2026, threshold 90%", "over 74,000 transactions", "In June 2025, 66 developers signed", "with 66 signing", "roughly 1.1 million BTC", "ten to fifteen years"]),
 ):
+    if md is None:
+        continue
     for p in phrases:
         contains(md, lang, p)
 
@@ -252,6 +260,8 @@ contains(de_md, "de", f"von über {de(FALL_FROM)} auf nahezu {de(FALL_TO)} Dolla
 contains(en_md, "en", f"from over {en(FALL_FROM)} to nearly {en(FALL_TO)} dollars")
 expect(round(fall_pct) == 40, "price fall 40 %")
 for lang, md in (("de", de_md), ("en", en_md)):
+    if md is None:
+        continue
     contains(md, lang, {"de": f"Der Kurs verlor dabei rund {round(fall_pct)} Prozent", "en": f"The price lost around {round(fall_pct)} percent"}[lang])
     contains(md, lang, {"de": f"die {de(OUTFLOW_BN, 2)} Milliarden nicht die alleinige Ursache für die {round(fall_pct)} Prozent", "en": f"the {en(OUTFLOW_BN, 2)} billion was not the sole cause of the {round(fall_pct)} percent"}[lang])
     contains(md, lang, {"de": "um etwa fünf Dollar", "en": "by about five dollars"}[lang])
@@ -264,6 +274,8 @@ for lang, md, head, money, years in (
     ("de", de_md, "Zyklus", lambda v: f"~{de(v)} \\$", {1.5: "~1,5 Jahre", 3: "~3 Jahre", 2.3: "~2,3 Jahre"}),
     ("en", en_md, "Cycle", lambda v: f"~\\${en(v)}", {1.5: "~1.5 years", 3: "~3 years", 2.3: "~2.3 years"}),
 ):
+    if md is None:
+        continue
     rows = table(md, head)
     expect(len(rows) == 4, f"[{lang}] cycle table has {len(rows)} rows")
     shown = []
@@ -333,7 +345,7 @@ if failures:
     sys.exit(1)
 
 print(
-    f"✓ bitcoin_security_budget: {checks} checks in DE + EN. "
+    f"✓ bitcoin_security_budget: {checks} checks in {'DE + EN' if de_md else 'EN'}. "
     f"Budget today {budget_m['heute']:.2f} M$/day; 2040 price {price_2040:,.0f} $, "
     f"cap {cap_now_t:.2f} T$ (2040 supply: {cap_2040_t:.2f} T$); CAGR {cagr * 100:.2f} %; "
     f"tail {tail_pct:.4f} %/year, gold factor {gold_factor:.1f}; ETF ×{etf_multiple:.3f}, "

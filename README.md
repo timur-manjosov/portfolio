@@ -1,8 +1,10 @@
 # timurmanjosov.com
 
-Personal hub of Timur Manjosov: who I am, what I build, what I write and
-where else to find me. Bilingual (German/English), static, no cookies, no
-trackers, no third-party requests.
+Personal site of Timur Manjosov: what I build, what I write, how to reach
+me. English only, static, no cookies, no trackers, no third-party requests.
+Revision 7, "Gold-Bug": fintech with a dash of cypherpunk. A vault-dark and
+a paper-light palette in gold, live GitHub numbers, and articles in a
+hash-chained ledger with OpenTimestamps proofs.
 
 Built with [Astro 7](https://astro.build/) as a fully static site and served
 by Caddy on my own server. Why Astro: [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md).
@@ -10,8 +12,9 @@ by Caddy on my own server. Why Astro: [`docs/adr/0001-stack.md`](docs/adr/0001-s
 ## Setup
 
 ```sh
-npm ci          # Node ≥ 22
+npm ci          # Node ≥ 22; Python ≥ 3.11 for the GitHub data and the ledger verifier
 npm run dev     # http://localhost:4321, drafts visible, live reload
+npm run studio  # the local writing app (below)
 ```
 
 ## Commands
@@ -22,92 +25,78 @@ npm run dev     # http://localhost:4321, drafts visible, live reload
 | `npm run build` | Production build → `dist/` (drafts excluded) |
 | `npm run build:drafts` | Preview build with drafts → `dist-drafts/` (all `noindex`) |
 | `npm run serve` | Serve `dist/` with the production headers and redirects (port 4321) |
-| `npm run new:post`, `new:project` | Scaffold a post or project as a draft (see below) |
+| `npm run studio` | Gold-Bug Studio: write, preview, add images, commit and publish in the browser (127.0.0.1 only) |
+| `npm run new:post`, `new:project` | Scaffold a post or project as a draft |
 | `npm run edit -- <page \| post <slug> \| project <slug>>`, `edit:now` | Open the file in `$EDITOR`; sets `updated` on pages/projects, validates the frontmatter |
-| `npm run publish -- --target <ssh-target>` | Content update after the first go-live: build, change overview, confirm, switch, HTTP check (`--dry-run`, `--rollback`; `docs/PUBLISHING.md`) |
-| `npm run check` | **The gate**: lint, types, both builds, CSP, links, HTML, SEO/JSON-LD, HTTP, contrast, dark-palette snapshot, axe, drafts filter, leak check, build modes, fixtures, scheduled posts, languages per post, publish (local target), scaffolder/editor round trip, images, GitHub metadata, posts on every surface, article numbers, verify:live against broken local variants, pre-push exit codes, Caddy generator, i18n report, `npm audit` |
-| `npm run check:articles:system` | Reruns every computation of the blog posts (`tests/articles/`; Python 3 + system Chromium) |
-| `npm run check:browser` | Playwright + axe in Chromium: light/dark, 320–1280 px, no-JS, cookies, third parties, CSP violations, toggles, search, feeds, redirects, language door (`npx playwright install chromium` once) |
-| `npm run check:browser:system` | the same with the installed `/usr/bin/chromium` (no browser download) |
-| `npm run report:i18n` | Missing translations + texts still in `draft-review` → `reports/` |
-| `npm run report:weight` | Page weight and request count per page |
-| `npm run format` | Biome: format + safe fixes |
+| `npm run publish` | Content update: build, change overview, confirm, switch, HTTP check, without a password after the go-live (`--dry-run`, `--rollback`; `docs/PUBLISHING.md`) |
+| `npm run ots -- status\|stamp\|upgrade` | OpenTimestamps proofs of the article texts (`timestamps/`) |
+| `npm run check` | **The gate** (below) |
+| `npm run check:browser:system` | Playwright + axe with `/usr/bin/chromium`: both themes, 320–1280 px, no-JS, cookies, third parties, CSP violations, palette, filters, live data, proof box, feeds, redirects, motion (`check:browser` downloads its own Chromium) |
+| `npm run check:articles:system` | Reruns every computation of the articles (`tests/articles/`) |
+| `npm run check:prepush` | GO / NO-GO for every commit a push would upload: private values, server details, tokens, non-noreply e-mails, ignored files |
+| `npm run verify:live` | Read-only check of the live site: sitemap URLs, headers + CSP, feeds, robots/llms, security.txt, ledger, GitHub data, 404, no scheduled post reachable |
 | `npm run caddy:example` | Regenerate `deploy/Caddyfile.example` from `deploy/site-config.json` |
-| `npm run verify:live` | Read-only check of the live site after an upload: sitemap URLs, headers + CSP, feeds, robots/llms files, security.txt, 404, hreflang, canonical, JSON-LD, no scheduled post reachable (`--base <url>`; tested by `check:verify-live` in `check`) |
-| `npm run check:prepush` | GO / NO-GO for every commit a push would upload: private values, server details, tokens, non-noreply e-mails, files that belong in `.gitignore` (`docs/GO-LIVE.md` step 3) |
-| `npm run check:dark-tokens` | Dark palette against its snapshot (part of `check`); `-- --update` only after a deliberate decision |
-| `node tools/screenshots.mjs` | Design review screenshots, light + dark, overflow at 320 px → `.screenshots/` |
-| `node tools/brand-assets.mjs` | Re-render the Open Graph image and the favicons from the tokens |
+| `npm run screenshots` | Design review screenshots, light + dark → `.screenshots/` |
+
+`npm run check` runs: lint, types, both builds, CSP, links, HTML, SEO/JSON-LD,
+llms files, HTTP behaviour, every legacy URL (200 or one 301 to a 200),
+GitHub data (Python and TypeScript validators against the same invalid
+cases), the ledger (independent Python verifier, tamper cases, proofs),
+the curve geometry, contrast, axe, drafts filter, leak check, build modes,
+fixtures, scheduled posts, translations kept every number, publish against a
+local web root, scaffolder/editor round trip, the studio's security cases,
+images, post surfaces, article numbers, verify:live against broken
+variants, pre-push exit codes, the Caddy generator, the deploy scripts
+(apply PATH, a full stage with broken variants and the revert log, the
+publish helper against hostile archives, go-live against stubs), Python
+(ruff, mypy --strict, pytest) and `npm audit`.
 
 ## Checks: CI and local
 
-CI (`.github/workflows/check.yml`, on pushes to `main`/`redesign` and on
-pull requests) runs `npm run check`, the browser suite with a Chromium it
-installs itself, ShellCheck, the Caddyfile example check, `caddy adapt`
-and an external link check (lychee). Read-only token, no secrets, no
-private file (public build mode), and it never deploys.
+CI (`.github/workflows/check.yml`, on pushes and pull requests) runs
+`npm run check` (with Python and its pinned dev tools), the browser suite,
+ShellCheck, the Caddyfile example check, `caddy adapt` and an external link
+check (lychee). Read-only token, no secrets, no private file, and it never
+deploys.
 
-Only local: `npm run check:prepush` (needs your history and private
-files), the release rehearsal (`deploy/build-release.sh --test-only`),
-Lighthouse (`npx lighthouse@13 … --chrome-path=/usr/bin/chromium` against
-`npm run serve`), the screenshot review, and everything on the server.
+Only local: `npm run check:prepush`, the release rehearsal
+(`deploy/build-release.sh --test-only`), Lighthouse
+(`npm run report:lighthouse`), the screenshot review, and everything on the
+server.
 
-## Content workflow
+## Content
 
 All content is Markdown in `src/content/`, validated against the schemas in
-`src/lib/content-schemas.ts` (used by `src/content.config.ts` and by the
-editing tools) on every build (a missing date or an unknown category fails
-the build). Writing and publishing without touching code, in German:
+`src/lib/content-schemas.ts` (shared by Astro, the editing tools and the
+studio). Writing and publishing without touching code, in German:
 [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ```
 src/content/
-  blog/<de|en>/<slug>.md       posts
-  projects/<de|en>/<slug>.md   projects
-  pages/<de|en>/<slug>.md      about, now, uses, contact, privacy, imprint
-  categories.yaml              blog categories (add one here, no code change)
-src/data/site.ts               public facts (name, GitHub, university); private ones come from private/ (below)
-src/i18n/ui.ts                 all interface strings, DE + EN (type-checked parity)
+  blog/<slug>.md            articles → /writing/<slug>/ (topic: mathematics, computer-science,
+                            cryptography, opinions → /writing/<topic>/)
+  blog/<slug>/…             images of an article
+  projects/<slug>.md        project texts → /work/<slug>/
+  pages/<slug>.md           about, now, contact, privacy
+src/data/github-snapshot.json   GitHub numbers at build time (fresh ones per release)
+timestamps/<slug>/*.md.ots      OpenTimestamps proofs of the article texts
 ```
 
-**New post or project** (pre-filled frontmatter, starts as `draft: true`):
-
-```sh
-npm run new:post -- --title "Primzahltests" --lang de --category math-crypto
-npm run new:project -- --title "Mein Projekt" --lang both
-npm run new                                   # interactive
-```
-
-- **Dates and scheduling:** `date` is today (Europe/Berlin) by default. A
-  post dated in the future is left out of production builds completely
-  and appears with the first build on or after its date
-  (`src/lib/schedule.ts`); dev and test builds show it as "scheduled".
-- **Images:** next to the post (`blog/<lang>/<slug>/figure.png`, written
-  `![alt text](./<slug>/figure.png)`), optimised at build time; missing alt
-  text, external or raw-HTML images fail the build.
-- **Test fixtures:** the example posts live in `tests/fixtures/blog/` and
-  are loaded only by test builds (`build:drafts`, `--fixtures`); production
-  and release builds never contain them (`check:fixtures`).
-
-- **Translations:** a file with the same slug in `de/` and `en/` is a
-  translation (or set the same `translationKey` in both). A missing
-  translation is fine: the switcher says so honestly and links to the other
-  language's overview. `npm run report:i18n` lists them.
-- **Drafts:** `draft: true` → visible in `npm run dev` and `build:drafts`,
-  never in production (`check:drafts-hidden` enforces it).
-- **Maths:** `$…$` inline, `$$…$$` as a block. Rendered to MathML at build
+- **Dates and scheduling:** `date` is a Berlin calendar day. A post dated in
+  the future is left out of production builds completely and appears with
+  the first build on or after its date.
+- **Images:** next to the post, optimised at build time; missing alt text,
+  external or raw-HTML images fail the build.
+- **Maths:** `$…$` inline, `$$…$$` as a block, rendered to MathML at build
   time; a TeX error fails the build.
-- **Code:** fenced blocks with a language, highlighted at build time.
-- **Footnotes** (`[^1]`), **table of contents** (automatic from three h2/h3
-  headings, or `toc: true|false`), **series** (`series` + `seriesPart`),
-  **opinion pieces** (category `opinion` gets a visible label and date).
-- **Projects:** `stage` (active, in-development, maintained, paused,
-  archived), `tags`, `stack`, `links.repo|website|release`, `updated`,
-  `featured`, `order`, optional `repo: owner/name` (public GitHub facts at
-  release time fill an empty `stack` and `links.repo`; hand-written values
-  win; off unless `GITHUB_META=1`, which `publish` sets).
-- **Now page:** `src/content/pages/<lang>/now.md` (`npm run edit:now` sets
-  `updated`). The home page shows its `summary`.
+- **Ledger:** every published article's Markdown twin is hashed
+  (`d_i = SHA-256(text)`) and chained (`h_i = SHA-256(h_{i-1} ‖ d_i)`) into
+  `/ledger.json`; `tests/ledger/verify_ledger.py --base <url>` recomputes it
+  without any code of the site.
+- **GitHub data:** public repositories with the topic `showcase`;
+  `server/refresh_github.py` (standard library only) writes
+  `/data/github.json`, at release time and every six hours on the server.
+  The page shows the build's numbers without JavaScript.
 
 Open content questions: [`CONTENT-TODO.md`](CONTENT-TODO.md).
 
@@ -115,96 +104,58 @@ Open content questions: [`CONTENT-TODO.md`](CONTENT-TODO.md).
 
 Some values belong on the website but not in this repository: the contact
 e-mail address, the PGP key, further accounts, the controller named in the
-privacy policy, imprint data and optional extra text for the About page.
-They live in `private/site.private.yaml`. `private/` is git-ignored; only
-the field reference [`site.private.example.yaml`](site.private.example.yaml)
-is committed. Schema with error messages per field:
-`src/lib/private-schema.ts`. Every private value reaches the site through
-one place (`src/data/private.ts` → `src/data/site.ts`).
+privacy policy, imprint data. They live in `private/site.private.yaml`
+(git-ignored; field reference: [`site.private.example.yaml`](site.private.example.yaml),
+schema: `src/lib/private-schema.ts`). The studio's SSH target lives in
+`private/studio.env`.
 
 ```sh
-cp site.private.example.yaml private/site.private.yaml   # then fill in real values
-npm run build                       # public mode: no private file needed, private sections left out
-npm run build -- --private private/site.private.yaml     # public mode with private data (preview)
+npm run build                       # public mode: private sections left out
 npm run dev:private                 # dev server with private data
 npm run build:release               # release mode (deploy/build-release.sh uses it)
 ```
 
-- **Public mode** (default, CI): without a private file every section that
-  needs a private value is left out, without placeholders. No imprint page,
-  no security.txt, no key file.
-- **Release mode** (`--release`, path via `--private <file>`): needs at
-  least `contact.email` and `legal.controller`, and fails on test values
-  (`example.invalid`) and on any visible `TODO(` in the output. Texts still
-  marked `status: draft-review` only produce a counted warning.
-- **Imprint:** the page and its footer link exist only when `legal.imprint`
-  has name, address and e-mail.
-- **Leak check:** `npm run check:private` (part of `npm run check`) searches
-  every tracked, staged and not-ignored file for the values of every
-  `private/*.yaml` and fails on a hit, without printing the value. The same
-  check as a pre-commit hook: `git config core.hooksPath .githooks`
-  (not enabled by default; `git config --unset core.hooksPath` turns it off).
-
-**What `private/` does not do:** it does not make anything secret. Whatever
-the site renders (your e-mail address, the imprint) is public the moment the
-site is live. `private/` only keeps these values out of the git repository
-and its history, so that publishing the source does not publish them a
-second time, in a form that cannot be taken back.
+`npm run check:private` (part of `check`) fails if any private value
+appears in a tracked file. `private/` does not make anything secret: what
+the site renders is public once it is live; `private/` only keeps the
+values out of the repository and its history.
 
 ## Deployment
 
-Build locally, upload a checksummed archive, switch a symlink on the server:
+First go-live of revision 7, one command and one sudo password
+([`docs/GO-LIVE.md`](docs/GO-LIVE.md)):
 
 ```sh
-./ship.sh <ssh-target> [--private <file>]   # build-release → stage → confirm → dry run → apply (sudo)
+./go-live.sh <ssh-target>
 ```
 
-First go-live in ten steps (step 3: the clean push): [`docs/GO-LIVE.md`](docs/GO-LIVE.md). Details,
-the Caddy configuration, checks after go-live and rollback:
-[`docs/DEPLOY.md`](docs/DEPLOY.md).
-
-Every later content update, without touching Caddy:
-
-```sh
-npm run publish -- --target <ssh-target> [--dry-run | --rollback]
-```
-
-It reuses `deploy/build-release.sh`, uploads only the content, switches the
-`current` symlink with one `sudo`, checks over HTTP and switches back on
-failure ([`docs/PUBLISHING.md`](docs/PUBLISHING.md), DECISIONS R5-D4).
-
-`/` redirects (302) to `/de/` or `/en/` by the first `Accept-Language`
-entry (default English); every other URL is stable. The rule lives in
-`deploy/site-config.json` → `languageDoor`.
+It merges the pull request, builds and checks a release, stages it, shows
+the dry run, and runs `apply-on-server.sh` with sudo: the site, the
+Caddyfile, the GitHub refresh timer and a helper that lets later content
+updates go live without a password. One command undoes it all
+(`docs/DEPLOY.md` §6). Content updates afterwards: `npm run publish` or the
+studio. Header, redirect or caching changes: `./ship.sh <ssh-target>`.
 
 ## Principles
 
-- Static HTML; JavaScript only where it helps (theme toggle, project filter,
-  search, reveal on scroll; 2–5 KB per page). Everything works without JS.
-- Runs under a strict CSP (`default-src 'self'`, no `'unsafe-inline'`): no
-  inline scripts or styles, enforced by `tools/check-csp.mjs`.
+- Static HTML; every page fully readable without JavaScript. Scripts only
+  add: theme, command palette (Ctrl/Cmd+K), work filter, live GitHub
+  numbers, the ledger proof box, the hero decrypt and the curve animation
+  (home page: 6.9 KB JS and 8.2 KB CSS gzip, measured).
+- Motion only where it explains something, and none under
+  `prefers-reduced-motion`.
+- Strict CSP (`default-src 'self'`, no `'unsafe-inline'`): no inline
+  scripts or styles, enforced by `tools/check-csp.mjs`.
 - No runtime requests to third parties, no cookies, no analytics.
-- WCAG 2.2 AA, one `h1` per page, semantic landmarks, JSON-LD.
-- Design: light mode after Material 3 (blue primary, petrol second
-  accent), dark mode violet and teal (frozen by a snapshot); one box
-  construction (outlined, filled, elevated), quiet motion on interaction
-  only, no animation loops or canvas; OS preference plus a manual switch;
-  tokens in `src/styles/tokens.css`, every text/background pair (gradients
-  and state layers included) checked for WCAG AA by
-  `tools/check-contrast.mjs`.
+- WCAG 2.2 AA in both palettes, one `h1` per page, semantic landmarks,
+  JSON-LD; every colour pair checked by `tools/check-contrast.mjs`.
 
 ## Documentation
 
-- [`docs/AUDIT.md`](docs/AUDIT.md): state before the redesign
-- [`docs/GAP.md`](docs/GAP.md): target vs. state
-- [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md): stack decision
-- [`docs/DECISIONS.md`](docs/DECISIONS.md): all other decisions, redirect table
-- [`docs/VERIFICATION.md`](docs/VERIFICATION.md): measured results
-- [`docs/GO-LIVE.md`](docs/GO-LIVE.md): first go-live, step by step
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): all decisions (revision 7: R7-D…)
+- [`docs/GO-LIVE.md`](docs/GO-LIVE.md): the go-live command
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): deployment, server parts, revert, residual risk
 - [`docs/PUBLISHING.md`](docs/PUBLISHING.md): writing and publishing without code (German)
-- [`docs/DEPLOY.md`](docs/DEPLOY.md): deployment and rollback
-- [`docs/BLOCKERS.md`](docs/BLOCKERS.md), [`docs/FINAL-REPORT.md`](docs/FINAL-REPORT.md)
+- [`docs/VERIFICATION.md`](docs/VERIFICATION.md): measured results
+- [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md): stack decision
 - `docs/history/`: audits and migration notes of the earlier versions
-
-The previous site (Eleventy, generative canvas) is preserved under the git
-tag `pre-redesign`.

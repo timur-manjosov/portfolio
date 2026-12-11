@@ -1,0 +1,260 @@
+{
+  "generated_at": "2026-12-10T12:00:00Z",
+  "repos": [
+    {
+      "commits": 40,
+      "description": "Every codebase is a graveyard. git obit writes the obituaries.",
+      "language": "Rust",
+      "last_commit": "2026-12-09T08:23:23Z",
+      "name": "git-obit",
+      "recent": [
+        {
+          "date": "2026-12-09T08:23:23Z",
+          "sha": "f6dcb5ad01a874fefb0af52fde68a022cd2779bd",
+          "subject": "Merge pull request #2 from timur-manjosov/claude/intelligent-davinci-lncfdu"
+        },
+        {
+          "date": "2026-12-09T05:28:39Z",
+          "sha": "440b12e0b70e94a5c6ff199a1f9e9170a758b3ac",
+          "subject": "fix(deps): move serde off the yanked 1.0.229"
+        },
+        {
+          "date": "2026-12-09T05:25:31Z",
+          "sha": "00b33ad8b4b7dcf5ee11756ca92048a7c1f289cf",
+          "subject": "fix(ci): bound every job with timeout-minutes"
+        },
+        {
+          "date": "2026-12-08T17:26:02Z",
+          "sha": "957befdc241953cef066fa9359f7fa39b3b12c35",
+          "subject": "Merge pull request #1 from timur-manjosov/claude/intelligent-davinci-lncfdu"
+        },
+        {
+          "date": "2026-12-08T17:14:17Z",
+          "sha": "e9898c69df1120280156ac53351eebc35dd0f9d7",
+          "subject": "test(history): stage the mode change and the symlink through the index"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/git-obit",
+      "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 28]
+    },
+    {
+      "commits": 28,
+      "description": "A small Python library for vectors of any dimension, plus a command-line calculator.",
+      "language": "Python",
+      "last_commit": "2026-12-08T11:52:51Z",
+      "name": "vector-calculator",
+      "recent": [
+        {
+          "date": "2026-12-08T11:52:51Z",
+          "sha": "5d3269ffea8e6ac1ea95504569142af249c54064",
+          "subject": "Merge pull request #1 from timur-manjosov/claude/wonderful-keller-y4h9ug"
+        },
+        {
+          "date": "2026-12-08T11:41:37Z",
+          "sha": "f634f91d70e70bcc1a69587a61e81a24fcdc54da",
+          "subject": "build: bump the version to 0.2.0 with a single source"
+        },
+        {
+          "date": "2026-12-08T11:41:37Z",
+          "sha": "ec078c9a2335bdfec621717b2e8bc36ba0abf664",
+          "subject": "docs: add a changelog"
+        },
+        {
+          "date": "2026-12-08T11:41:37Z",
+          "sha": "df99e3d9ff3ff64510010f01bfafd684a5943331",
+          "subject": "docs: update the demo for the new operations and type-check it"
+        },
+        {
+          "date": "2026-12-08T11:41:37Z",
+          "sha": "0c3b5e933482320c8614a23a261f9a1c4f529485",
+          "subject": "docs: rewrite the README"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/vector-calculator",
+      "weekly": [3, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19]
+    },
+    {
+      "commits": 6,
+      "description": "A Monte-Carlo laboratory for six results where intuition fails.",
+      "language": "Rust",
+      "last_commit": "2026-11-10T09:09:08Z",
+      "name": "aporia",
+      "recent": [
+        {
+          "date": "2026-11-10T09:09:08Z",
+          "sha": "1af23e4fe3d229d83004923da0db0ecc369f7dc8",
+          "subject": "Add README, license, CI workflow and generated figures"
+        },
+        {
+          "date": "2026-11-10T09:05:25Z",
+          "sha": "8cf7d085115ae671b75a2ca4380a6982e87eeff5",
+          "subject": "Add command-line interface, SVG convergence plots and integration tests"
+        },
+        {
+          "date": "2026-11-10T09:01:48Z",
+          "sha": "16311d28b7dbf72742458612d999b4ee255835a8",
+          "subject": "Add Penney, Parrondo and Braess experiments"
+        },
+        {
+          "date": "2026-11-10T08:57:49Z",
+          "sha": "93156cfbacaabd8619e8c49e00c0450425f2644a",
+          "subject": "Add Monty Hall, birthday and Bertrand experiments"
+        },
+        {
+          "date": "2026-11-10T08:55:14Z",
+          "sha": "0fd15c85ea863f0a3214c53b10f219782ad754d9",
+          "subject": "Add foundation: errors, parameters, RNG streams, statistics, engine, rendering"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/aporia",
+      "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0]
+    },
+    {
+      "commits": 94,
+      "description": "A Discord bot that grows one living plant from your server's activity.",
+      "language": "Python",
+      "last_commit": "2026-10-21T14:34:22Z",
+      "name": "epiphyte",
+      "recent": [
+        {
+          "date": "2026-10-21T14:34:22Z",
+          "sha": "352385b7248b008c336819234e3f471f3f68ee60",
+          "subject": "chore: ignore data/ and database leftovers"
+        },
+        {
+          "date": "2026-10-21T14:09:07Z",
+          "sha": "1bb506b600ce73e683cb9b80a5386f721dcf0ce8",
+          "subject": "docs: record the third review round and the bounded checkpoint"
+        },
+        {
+          "date": "2026-10-21T14:06:45Z",
+          "sha": "4588f91c7a370f4be5c0147cf9148e36f3729ad8",
+          "subject": "test: pin that no write can reach a connection closed for shutdown"
+        },
+        {
+          "date": "2026-10-21T14:01:51Z",
+          "sha": "304789f6e66e92b7b5561166d3530fb11df193bd",
+          "subject": "fix: close what setup_hook opened when a shutdown began meanwhile (N6)"
+        },
+        {
+          "date": "2026-10-21T13:58:28Z",
+          "sha": "5be26bd9732b9fd9694023f59232d1f09e036ba5",
+          "subject": "fix: log tasks that fail while being cancelled at teardown (N5)"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/epiphyte",
+      "weekly": [0, 0, 0, 0, 0, 16, 18, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 55, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "commits": 13,
+      "description": "A terminal trainer for the Gaussian algorithm.",
+      "language": "Rust",
+      "last_commit": "2026-10-18T11:17:14Z",
+      "name": "gauss-trainer",
+      "recent": [
+        {
+          "date": "2026-10-18T11:17:14Z",
+          "sha": "968fb3a8f19a8bc2629955ae35cb16141e04adb0",
+          "subject": "ci: release workflow that attaches prebuilt binaries"
+        },
+        {
+          "date": "2026-10-18T08:48:24Z",
+          "sha": "37cfbd373542056e1898a854bff86a15985730e9",
+          "subject": "ci: update actions/checkout to v5 (Node 24)"
+        },
+        {
+          "date": "2026-10-18T08:45:33Z",
+          "sha": "a942f1c7396ee7469d2168611ce95924f3018a70",
+          "subject": "chore: remove proptest seeds recorded by the solver mutation experiment"
+        },
+        {
+          "date": "2026-10-18T08:45:14Z",
+          "sha": "9a3f950dbf3c9c7e7ea22e5b34661aca2070db2f",
+          "subject": "docs: fix rustdoc link and list Ctrl+G in the help overlay"
+        },
+        {
+          "date": "2026-10-18T08:45:14Z",
+          "sha": "669267769b16818ebafeb65572fb0b4c1cb9a85b",
+          "subject": "docs: README, changelog and MIT license"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/gauss-trainer",
+      "weekly": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "commits": 91,
+      "description": "A Discord bot with exactly one function: it knows the server.",
+      "language": "Python",
+      "last_commit": "2026-10-10T06:11:09Z",
+      "name": "aura",
+      "recent": [
+        {
+          "date": "2026-10-10T06:11:09Z",
+          "sha": "0755972f5dd730efb641e37d526138f3ea7ab322",
+          "subject": "Merge pull request #16 from timur-manjosov/fix/encrypted-backup-runbook"
+        },
+        {
+          "date": "2026-10-10T06:11:03Z",
+          "sha": "ed5b010a4ebac82e16cc0127f3b019159b9dfcc8",
+          "subject": "fix: self-contained encrypted backups and an honest unreadable-file error"
+        },
+        {
+          "date": "2026-10-10T05:45:28Z",
+          "sha": "fee297c6ed3ee1fc6f8f9094b2465c7314c6bb94",
+          "subject": "Merge pull request #15 from timur-manjosov/feat/data-obligations"
+        },
+        {
+          "date": "2026-10-10T05:44:40Z",
+          "sha": "e57992f6e8bc5efd9250344674c168b60559ddd1",
+          "subject": "feat: optional encryption at rest for the database"
+        },
+        {
+          "date": "2026-10-10T05:44:40Z",
+          "sha": "af8616bd16805df42f1ba55c73e4e645cd1a83e1",
+          "subject": "docs: describe the data obligations and their switches"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/aura",
+      "weekly": [0, 0, 0, 0, 0, 0, 7, 5, 0, 4, 0, 4, 0, 3, 0, 17, 42, 9, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "commits": 24,
+      "description": "A terminal where a world simulates itself and writes its own history.",
+      "language": "Python",
+      "last_commit": "2026-08-10T07:32:19Z",
+      "name": "saeculum",
+      "recent": [
+        {
+          "date": "2026-08-10T07:32:19Z",
+          "sha": "caab596f1f3fc1543475bc6135f27d8dece02500",
+          "subject": "fix: enforce that every event carries a real causal reason (#11)"
+        },
+        {
+          "date": "2026-07-17T11:58:38Z",
+          "sha": "bb203523bc7299521b722c860ec53c867365d020",
+          "subject": "docs: add fancy chronicle-first README with best-seed selection and causal showcase"
+        },
+        {
+          "date": "2026-07-17T05:20:35Z",
+          "sha": "75af427fb2094363c6a0b8b9c49013825633458c",
+          "subject": "refactor(cli): beautiful watch view as zero-arg default, subcommands for the rest"
+        },
+        {
+          "date": "2026-07-16T14:52:31Z",
+          "sha": "d83ab4493f3b608bec1e3be60ae66ea39eb33410",
+          "subject": "refactor(presentation): declutter map with calm ocean, quiet terrain and dominant political layer"
+        },
+        {
+          "date": "2026-07-16T02:54:16Z",
+          "sha": "d275a03d779c215a98a6621678a72634d8e71c72",
+          "subject": "feat(worldgen): generate world layout with climate-based regional resources"
+        }
+      ],
+      "url": "https://github.com/timur-manjosov/saeculum",
+      "weekly": [0, 0, 4, 6, 10, 3, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    }
+  ],
+  "schema": 1,
+  "source": "git-clone",
+  "window_weeks": 26
+}

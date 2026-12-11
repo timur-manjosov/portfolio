@@ -1,12 +1,17 @@
 // HTTP-level checks against tools/serve.mjs (no browser needed):
-//   - every redirect of the table: status, Location, target answers 200
-//   - unknown paths: 404 with the right language page (de / en / bilingual)
-//   - security headers from deploy/site-config.json on pages and 404s
-//   - language switcher on every page: target answers 200 with the other lang
-//   - every page, feed, sitemap, robots.txt and llms.txt answers 200
+//   - every page of the sitemap, the feeds, robots.txt, llms.txt, the
+//     search index, ledger.json and /data/github.json answer 200
+//   - "/" answers 200 directly, whatever Accept-Language says (no language
+//     door since R7-D2)
+//   - every redirect of the table: 301, Location, target answers 200
+//     (glob sources are tested with a made-up path below them)
+//   - unknown paths: 404 with the "Ciphertext not found." page, no-store
+//   - security headers from deploy/site-config.json on pages, 404s and the
+//     GitHub data; that path gets its own short Cache-Control
 //
 //   node tools/check-http.mjs [dist]
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { reporter } from "./lib.mjs";
 import { startServer } from "./serve.mjs";
 
@@ -20,83 +25,55 @@ const get = (path, init) => fetch(origin + path, { redirect: "manual", ...init }
 let checks = 0;
 const sitemap = await (await get("/sitemap.xml")).text();
 const pages = [...sitemap.matchAll(/<loc>https:\/\/timurmanjosov\.com([^<]+)<\/loc>/g)].map((m) => m[1]);
+if (pages.length < 10) r.fail("/sitemap.xml", `only ${pages.length} URLs`);
 
 for (const path of [
   ...pages,
   "/robots.txt",
   "/llms.txt",
-  "/de/feed.xml",
-  "/en/feed.xml",
+  "/llms-full.txt",
+  "/feed.xml",
+  "/writing/mathematics/feed.xml",
   "/search-index.json",
+  "/ledger.json",
+  config.githubData.path,
 ]) {
   const res = await get(path);
   checks++;
   if (res.status !== 200) r.fail(path, `HTTP ${res.status}`);
-  // "/" is the language door itself and has no switcher.
-  if (!path.endsWith("/") || path === "/") continue;
-  const html = await res.text();
-  const lang = html.match(/<html\b[^>]*\slang="([^"]+)"/)?.[1];
-  const nav = html.match(/<nav class="lang-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  const href = nav.match(/<a href="([^"]+)"/)?.[1];
-  if (!href) {
-    r.fail(path, "no language switch link");
-    continue;
-  }
-  const other = await get(href);
-  checks++;
-  const otherLang = (await other.text()).match(/<html\b[^>]*\slang="([^"]+)"/)?.[1];
-  if (other.status !== 200 || otherLang === lang) {
-    r.fail(path, `language switch → ${href}: HTTP ${other.status}, lang ${otherLang}`);
-  }
 }
 
+for (const al of [undefined, "de-DE,de;q=0.9", "en-US", "fr"]) {
+  const res = await get("/", al ? { headers: { "Accept-Language": al } } : {});
+  checks++;
+  if (res.status !== 200) r.fail(`/ [Accept-Language: ${al ?? "-"}]`, `HTTP ${res.status}, expected 200`);
+}
+
+// /imprint/ exists only in builds with the private file (check:legacy-urls
+// tests the redirects against such a build); the public build skips it.
+const hasImprint = existsSync(join(dist, "imprint/index.html"));
 for (const rd of config.redirects) {
-  const res = await get(rd.from);
+  if (rd.to === "/imprint/" && !hasImprint) continue;
+  const from = rd.from.endsWith("*") ? `${rd.from.slice(0, -1)}some-old-tag/` : rd.from;
+  const res = await get(from);
   checks++;
-  if (res.status !== rd.status || res.headers.get("location") !== rd.to) {
-    r.fail(rd.from, `expected ${rd.status} → ${rd.to}, got ${res.status} → ${res.headers.get("location")}`);
-  } else if (
-    (await get(rd.to)).status !== (rd.to === config.languageDoor.path ? config.languageDoor.status : 200)
-  ) {
-    r.fail(rd.from, `target ${rd.to} is not 200`);
+  if (res.status !== 301 || res.headers.get("location") !== rd.to) {
+    r.fail(from, `expected 301 → ${rd.to}, got ${res.status} → ${res.headers.get("location")}`);
+  } else if ((await get(rd.to.replace(/#.*$/, ""))).status !== 200) {
+    r.fail(from, `target ${rd.to} is not 200`);
   }
 }
 
-// Language door on "/" (brief R2 §2.1): status, Location, Vary, Cache-Control
-// for every Accept-Language value of the table in deploy/site-config.json.
-const door = config.languageDoor;
-for (const [al, to] of door.tests) {
-  const res = await get(door.path, al === "-" ? {} : { headers: { "Accept-Language": al } });
-  checks++;
-  const got = `${res.status} ${res.headers.get("location")} vary=${res.headers.get("vary")} cache=${res.headers.get("cache-control")}`;
-  if (got !== `${door.status} ${to} vary=Accept-Language cache=no-store`) {
-    r.fail(`/ [Accept-Language: ${al}]`, `got ${got}`);
-  }
-}
-// Every page under /de/ and /en/ answers directly, whatever the language
-// header says: no language redirect anywhere else.
-for (const path of pages.filter((p) => /^\/(de|en)\//.test(p))) {
-  for (const al of ["de-DE,de;q=0.9", "en-US,en;q=0.9", "fr"]) {
-    const res = await get(path, { headers: { "Accept-Language": al } });
-    checks++;
-    if (res.status !== 200) r.fail(path, `HTTP ${res.status} with Accept-Language ${al}`);
-  }
-}
-
-const notFound = [
-  ["/de/gibt-es-nicht/", 'lang="de"', "Seite nicht gefunden"],
-  ["/en/does-not-exist/", 'lang="en"', "Page not found"],
-  ["/does-not-exist", "Seite nicht gefunden", "Page not found"],
-];
-for (const [path, ...needles] of notFound) {
+for (const path of ["/does-not-exist/", "/writing/does-not-exist/", "/de/does-not-exist"]) {
   const res = await get(path);
   const body = await res.text();
   checks++;
   if (res.status !== 404) r.fail(path, `HTTP ${res.status}, expected 404`);
-  for (const n of needles) if (!body.includes(n)) r.fail(path, `404 body lacks ${n}`);
+  if (!body.includes("Ciphertext not found.")) r.fail(path, "404 body lacks the 404 page");
+  if (res.headers.get("cache-control") !== "no-store") r.fail(path, "404 is cacheable");
 }
 
-for (const path of ["/en/", "/de/does-not-exist/"]) {
+for (const path of ["/", "/does-not-exist/", config.githubData.path]) {
   const res = await get(path);
   for (const [name, value] of Object.entries(config.headers)) {
     if (name === "Strict-Transport-Security") continue; // https only
@@ -104,8 +81,12 @@ for (const path of ["/en/", "/de/does-not-exist/"]) {
     if (res.headers.get(name) !== value) r.fail(path, `header ${name} missing or different`);
   }
 }
+const data = await get(config.githubData.path);
+checks++;
+if (data.headers.get("cache-control") !== config.githubData.cacheControl)
+  r.fail(config.githubData.path, `Cache-Control ${data.headers.get("cache-control")}`);
 
 server.close();
 r.done(
-  `${checks} checks: pages 200, language switch targets, language door (${door.tests.length} Accept-Language cases), /de/ + /en/ never redirect, ${config.redirects.length} redirects, 404s, headers`,
+  `${checks} checks: ${pages.length} pages and the data files 200, "/" without language door, ${config.redirects.length} redirects (301 → 200), 404s, headers`,
 );

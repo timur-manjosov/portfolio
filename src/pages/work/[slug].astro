@@ -1,0 +1,135 @@
+---
+import { render } from "astro:content";
+import Chart from "../../components/Chart.astro";
+import Icon from "../../components/Icon.astro";
+import Mark from "../../components/Mark.astro";
+import Base from "../../layouts/Base.astro";
+import { allProjects, projectUrl } from "../../lib/content";
+import { formatDate, formatMonthYear, formatNumber, formatShort, isoDate } from "../../lib/format";
+import { githubData, repoName } from "../../lib/github-data";
+import { absolute, PERSON_ID, ref } from "../../lib/seo";
+import { t } from "../../text";
+
+export async function getStaticPaths() {
+  return (await allProjects()).map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
+}
+
+const { project } = Astro.props;
+const d = project.data;
+const { Content } = await render(project);
+const data = githubData();
+const repo = data.repos.find((r) => r.name === repoName(d.repo));
+const codeUrl = `https://github.com/${d.repo}`;
+const url = projectUrl(project);
+const id = `${absolute(url)}#software`;
+const jsonLd = [
+  {
+    "@type": "SoftwareSourceCode",
+    "@id": id,
+    name: d.title,
+    description: d.summary,
+    url: absolute(url),
+    codeRepository: codeUrl,
+    ...(repo?.language ? { programmingLanguage: [repo.language] } : {}),
+    author: ref(PERSON_ID),
+    ...(d.updated ? { dateModified: isoDate(d.updated) } : {}),
+  },
+];
+---
+
+<Base
+  title={d.title}
+  description={d.summary}
+  section="work"
+  crumbs={[{ name: t["work.pageTitle"], path: "/work/" }]}
+  mainEntity={id}
+  jsonLd={jsonLd}
+  markdownTwin
+  dateModified={d.updated ? isoDate(d.updated) : undefined}
+  noindex={d.draft}
+>
+  <article class="container page project" data-repo-page={repo?.name}>
+    <header class="page-head">
+      <Mark text={`work / ${(repo?.language ?? "code").toLowerCase()}`} />
+      <h1 class="page-title">{d.title}</h1>
+      <p class="page-lead">{d.summary}</p>
+      <p class="page-actions">
+        <a class="btn btn--gold" href={codeUrl}><Icon name="github" />{t["work.code"]}</a>
+        {d.links?.website && <a class="btn btn--outline" href={d.links.website}>{t["work.website"]}</a>}
+        {d.links?.release && <a class="btn btn--outline" href={d.links.release}>{t["work.release"]}</a>}
+      </p>
+    </header>
+
+    {
+      repo && (
+        <section class="project-activity" aria-labelledby="activity-title">
+          <h2 id="activity-title" class="visually-hidden">
+            {t["work.repoChart"]}
+          </h2>
+          <dl class="facts">
+            {repo.language && (
+              <div>
+                <dt>{t["work.colLanguage"]}</dt>
+                <dd>{repo.language}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{t["work.commitsFact"]}</dt>
+              <dd class="num" data-field="commits">{formatNumber(repo.commits)}</dd>
+            </div>
+            <div>
+              <dt>{t["work.colLast"]}</dt>
+              <dd>
+                <time datetime={isoDate(new Date(repo.last_commit))} data-field="last">
+                  {formatShort(new Date(repo.last_commit))}
+                </time>
+              </dd>
+            </div>
+            {d.started && (
+              <div>
+                <dt>{t["work.started"]}</dt>
+                <dd>
+                  <time datetime={isoDate(d.started)}>{formatMonthYear(d.started)}</time>
+                </dd>
+              </div>
+            )}
+            {d.stack.length > 0 && (
+              <div>
+                <dt>{t["work.stack"]}</dt>
+                <dd>{d.stack.join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+          <Chart weekly={repo.weekly} end={new Date(data.generated_at)} id="chart-repo" title={t["work.repoChart"]} size="small" />
+          {repo.recent.length > 0 ? (
+            <div class="recent">
+              <h2 class="recent__title">{t["work.recent"]}</h2>
+              <ol class="recent__list">
+                {repo.recent.map((c) => (
+                  <li>
+                    <code class="hash">{c.sha.slice(0, 7)}</code>
+                    <time datetime={isoDate(new Date(c.date))}>{formatShort(new Date(c.date))}</time>
+                    <span class="recent__subject">{c.subject}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <p class="meta">{t["work.noData"]}</p>
+          )}
+        </section>
+      )
+    }
+
+    <div class="prose project__text">
+      <Content />
+    </div>
+    {
+      d.updated && (
+        <p class="meta project__updated">
+          {t["article.updated"]} <time datetime={isoDate(d.updated)}>{formatDate(d.updated)}</time>
+        </p>
+      )
+    }
+  </article>
+</Base>

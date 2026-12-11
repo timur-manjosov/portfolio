@@ -106,6 +106,15 @@ if (existsSync(denylist)) {
   }
 } else notes.push(`${denylist} not found: only the generic server patterns apply`);
 
+// The studio's SSH alias (private/studio.env, R7 §8).
+const studioEnv = join("private", "studio.env");
+if (existsSync(studioEnv)) {
+  const target = readFileSync(studioEnv, "utf8").match(
+    /^\s*PUBLISH_SSH_TARGET\s*=\s*"?([^"\s]+)"?\s*$/m,
+  )?.[1];
+  if (target && target.length >= 4) literals.push({ value: target, what: "SSH alias (private/studio.env)" });
+}
+
 // ~/.ssh/config: aliases, host names and users of the blocks that are not
 // code hosts. Wildcard patterns and very short values are skipped (too many
 // false hits).
@@ -149,6 +158,7 @@ for (let i = literals.length - 1; i >= 0; i--) {
 // Placeholders that docs and the Caddy generator use on purpose.
 const PLACEHOLDER_PATHS = [
   "/srv/www/timurmanjosov.com/current",
+  "/srv/www/timurmanjosov.com/data",
   "/srv/fixture-site/",
   "/srv/example.invalid",
 ];

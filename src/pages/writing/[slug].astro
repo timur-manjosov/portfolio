@@ -1,0 +1,209 @@
+---
+/**
+ * /writing/<slug>/ serves two kinds of pages: the four topic listings and
+ * the articles. Topic ids are reserved slugs (src/lib/content-schemas.ts),
+ * and this file fails the build if a path still came up twice.
+ */
+import { render } from "astro:content";
+import LedgerList from "../../components/LedgerList.astro";
+import Mark from "../../components/Mark.astro";
+import ProofBox from "../../components/ProofBox.astro";
+import Toc from "../../components/Toc.astro";
+import TopicNav from "../../components/TopicNav.astro";
+import { TOPICS, type Topic, topicOf } from "../../data/topics";
+import Base from "../../layouts/Base.astro";
+import { allPosts, isHidden, type Post, postUrl, readingTime, topicUrl, wordCount } from "../../lib/content";
+import { formatDate, isoDate } from "../../lib/format";
+import { ledger } from "../../lib/ledger";
+import { ogImageFor } from "../../lib/og";
+import { absolute, BLOG_ID, blogNode, itemList, PERSON_ID, pageId, ref } from "../../lib/seo";
+import { t } from "../../text";
+
+export async function getStaticPaths() {
+  const posts = await allPosts();
+  const paths = [
+    ...TOPICS.map((topic) => ({
+      params: { slug: topic.id },
+      props: { kind: "topic" as const, topic, posts },
+    })),
+    ...posts.map((post) => ({ params: { slug: post.slug }, props: { kind: "post" as const, post, posts } })),
+  ];
+  const seen = new Set<string>();
+  for (const p of paths) {
+    if (seen.has(p.params.slug)) throw new Error(`/writing/${p.params.slug}/ would be generated twice`);
+    seen.add(p.params.slug);
+  }
+  return paths;
+}
+
+type Props = { kind: "topic"; topic: Topic; posts: Post[] } | { kind: "post"; post: Post; posts: Post[] };
+const props = Astro.props as Props;
+const blocks = await ledger();
+
+let article: {
+  post: Post;
+  Content: Awaited<ReturnType<typeof render>>["Content"];
+  headings: Awaited<ReturnType<typeof render>>["headings"];
+  tocLabels: Record<string, string>;
+  citations: { name: string; url?: string }[];
+} | null = null;
+if (props.kind === "post") {
+  const r = await render(props.post);
+  article = {
+    post: props.post,
+    Content: r.Content,
+    headings: r.headings,
+    tocLabels: (r.remarkPluginFrontmatter?.tocLabels ?? {}) as Record<string, string>,
+    citations: (r.remarkPluginFrontmatter?.citations ?? []) as { name: string; url?: string }[],
+  };
+}
+---
+
+{
+  props.kind === "topic" ? (
+    (() => {
+      const inTopic = props.posts.filter((p) => p.data.topic === props.topic.id);
+      const url = topicUrl(props.topic.id);
+      const list = itemList(
+        url,
+        inTopic.filter((p) => !isHidden(p)).map((p) => ({ name: p.data.title, url: postUrl(p) })),
+      );
+      return (
+        <Base
+          title={`${props.topic.label} · ${t["writing.pageTitle"]}`}
+          description={props.topic.description}
+          section="writing"
+          pageType="CollectionPage"
+          crumbs={[{ name: t["writing.pageTitle"], path: "/writing/" }]}
+          mainEntity={`${absolute(url)}#list`}
+          jsonLd={[list]}
+          feeds={[{ title: `Timur Manjosov – ${props.topic.label}`, href: `${url}feed.xml` }]}
+        >
+          <div class="container page">
+            <header class="page-head">
+              <Mark text={`writing / ${props.topic.id}`} />
+              <h1 class="page-title">{props.topic.label}</h1>
+              <p class="page-lead">{props.topic.description}</p>
+            </header>
+            <TopicNav posts={props.posts} current={props.topic.id} />
+            {inTopic.length ? (
+              <LedgerList posts={inTopic} blocks={blocks} genesis={false} />
+            ) : (
+              <p class="empty">{t["writing.empty"]}</p>
+            )}
+            <p class="meta">
+              <a href={`${url}feed.xml`}>{t["writing.feedTopic"]}</a>
+            </p>
+          </div>
+        </Base>
+      );
+    })()
+  ) : article ? (
+    (() => {
+      const { post, Content, headings, tocLabels, citations } = article;
+      const d = post.data;
+      const topic = topicOf(d.topic);
+      const url = postUrl(post);
+      const hidden = isHidden(post);
+      const block = blocks.find((b) => b.slug === post.slug);
+      const words = wordCount(post.body);
+      const tocHeadings = headings.filter((h) => (h.depth === 2 || h.depth === 3) && h.slug !== "footnote-label");
+      const showToc = d.toc ?? (words >= 1500 && tocHeadings.filter((h) => h.depth === 2).length >= 3);
+      const postId = `${absolute(url)}#post`;
+      const jsonLd = [
+        blogNode(),
+        {
+          "@type": "BlogPosting",
+          "@id": postId,
+          headline: d.title,
+          description: d.description,
+          url: absolute(url),
+          ...(hidden ? {} : { mainEntityOfPage: ref(pageId(url)) }),
+          inLanguage: "en",
+          datePublished: isoDate(d.date),
+          dateModified: isoDate(d.updated ?? d.date),
+          author: ref(PERSON_ID),
+          publisher: ref(PERSON_ID),
+          isPartOf: ref(BLOG_ID),
+          articleSection: topic.label,
+          wordCount: words,
+          image: absolute(ogImageFor(url, hidden)),
+          ...(citations.length
+            ? {
+                citation: citations.map((c) => ({
+                  "@type": "CreativeWork",
+                  name: c.name,
+                  ...(c.url ? { url: c.url } : {}),
+                })),
+              }
+            : {}),
+        },
+      ];
+      return (
+        <Base
+          title={d.title}
+          description={d.description}
+          section="writing"
+          ogType="article"
+          jsonLd={jsonLd}
+          noindex={hidden}
+          article={{ published: d.date, modified: d.updated, section: topic.label }}
+          crumbs={[
+            { name: t["writing.pageTitle"], path: "/writing/" },
+            { name: topic.label, path: topicUrl(topic.id) },
+          ]}
+          mainEntity={postId}
+          math={/\$[^$\n]+\$|\$\$/.test(post.body ?? "")}
+          markdownTwin
+          dateModified={isoDate(d.updated ?? d.date)}
+          feeds={[{ title: `Timur Manjosov – ${topic.label}`, href: `${topicUrl(topic.id)}feed.xml` }]}
+        >
+          <article class="container article">
+            <header class="article-head">
+              <p class="mark">
+                <a href={topicUrl(topic.id)}>writing / {topic.id}</a>
+              </p>
+              <h1 class="article-title">{d.title}</h1>
+              <p class="article-lead">{d.description}</p>
+              <p class="byline">
+                <span>
+                  {t["article.published"]} <time datetime={isoDate(d.date)}>{formatDate(d.date)}</time>
+                </span>
+                {d.updated && (
+                  <span>
+                    {t["article.updated"]} <time datetime={isoDate(d.updated)}>{formatDate(d.updated)}</time>
+                  </span>
+                )}
+                <span>
+                  {readingTime(post.body)} {t["article.readingTime"]}
+                </span>
+                {block && <span class="byline__hash">block #{String(block.index + 1).padStart(2, "0")}</span>}
+                {topic.opinion && <span class="badge">{t["article.opinion"]}</span>}
+                {d.draft && <span class="badge">{t["article.draft"]}</span>}
+                {post.scheduled && <span class="badge">{t["article.scheduled"]}</span>}
+              </p>
+            </header>
+            <div class="article-layout">
+              {showToc && <Toc headings={tocHeadings} labels={tocLabels} />}
+              <div class="article-main">
+                {topic.opinion && (
+                  <p class="notice">
+                    <strong>{t["article.opinion"]}:</strong> {t["article.opinionNote"]} (
+                    <time datetime={isoDate(d.updated ?? d.date)}>{formatDate(d.updated ?? d.date)}</time>)
+                  </p>
+                )}
+                <div class="prose">
+                  <Content />
+                </div>
+                {block && <ProofBox block={block} articleDate={d.date} />}
+                <p class="article-back">
+                  <a href="/writing/">← {t["article.back"]}</a>
+                </p>
+              </div>
+            </div>
+          </article>
+        </Base>
+      );
+    })()
+  ) : null
+}

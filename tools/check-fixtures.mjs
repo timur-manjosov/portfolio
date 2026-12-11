@@ -2,9 +2,9 @@
 //
 //   node tools/check-fixtures.mjs <build dir>… [--expect <build dir>]
 //
-// For every post in tests/fixtures/blog/<lang>/<slug>.md, none of the given
+// For every post in tests/fixtures/blog/<slug>.md, none of the given
 // build directories may contain its title, its description, its URL
-// (/<lang>/blog/<slug>/) or the canary word every fixture carries
+// (/writing/<slug>/) or the canary word every fixture carries
 // ("Testfixture" / "test fixture"). Searched: every HTML, XML (feeds,
 // sitemap), JSON (search index) and text file (llms.txt, robots.txt), with
 // JSON-LD inside the HTML. Titles are matched raw, HTML-escaped and
@@ -34,24 +34,20 @@ const escapeHtml = (s) =>
 const unquote = (s) => s.trim().replace(/^"(.*)"$/, "$1");
 
 const fixtures = [];
-for (const lang of ["de", "en"]) {
-  const dir = join(FIXTURES, lang);
-  if (!existsSync(dir)) continue;
-  for (const file of walk(dir).filter((f) => f.endsWith(".md"))) {
-    const fm = read(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-    const field = (name) => unquote(fm.match(new RegExp(`^${name}:\\s*(.*)$`, "m"))?.[1] ?? "");
-    const title = field("title");
-    const description = field("description");
-    const slug = basename(file, ".md");
-    const needles = new Set([`/${lang}/blog/${slug}/`, ...CANARIES]);
-    for (const text of [title, description]) {
-      if (text.length < 8) continue;
-      needles.add(text);
-      needles.add(escapeHtml(text));
-      needles.add(JSON.stringify(text).slice(1, -1));
-    }
-    fixtures.push({ file, lang, slug, needles: [...needles] });
+for (const file of walk(FIXTURES).filter((f) => f.endsWith(".md"))) {
+  const fm = read(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const field = (name) => unquote(fm.match(new RegExp(`^${name}:\\s*(.*)$`, "m"))?.[1] ?? "");
+  const title = field("title");
+  const description = field("description");
+  const slug = basename(file, ".md");
+  const needles = new Set([`/writing/${slug}/`, ...CANARIES]);
+  for (const text of [title, description]) {
+    if (text.length < 8) continue;
+    needles.add(text);
+    needles.add(escapeHtml(text));
+    needles.add(JSON.stringify(text).slice(1, -1));
   }
+  fixtures.push({ file, slug, needles: [...needles] });
 }
 if (!fixtures.length) r.fail(FIXTURES, "no fixtures found (wrong working directory?)");
 
@@ -69,13 +65,13 @@ for (const dir of dirs) {
         if (text.includes(needle)) r.fail(out, `contains "${needle}" from ${f.file}`);
   }
   for (const f of fixtures)
-    if (existsSync(join(dir, f.lang, "blog", f.slug))) r.fail(dir, `has the fixture page of ${f.file}`);
+    if (existsSync(join(dir, "writing", f.slug))) r.fail(dir, `has the fixture page of ${f.file}`);
 }
 
 if (expectDir) {
   for (const f of fixtures) {
-    if (!existsSync(join(expectDir, f.lang, "blog", f.slug, "index.html")))
-      r.fail(expectDir, `fixture page missing: /${f.lang}/blog/${f.slug}/ (test build without --fixtures?)`);
+    if (!existsSync(join(expectDir, "writing", f.slug, "index.html")))
+      r.fail(expectDir, `fixture page missing: /writing/${f.slug}/ (test build without --fixtures?)`);
   }
 }
 

@@ -6,12 +6,12 @@
 //
 // 1. Unit tests of src/lib/schedule.ts (the same file Astro uses): days,
 //    instants, the midnight boundary in summer and winter time, invalid input.
-// 2. Production builds with the fixtures (tests/fixtures/blog/*/fixture-*),
-//    whose pair is dated 2030-06-15, at five build dates: yesterday, today,
+// 2. Production builds with the fixtures (tests/fixtures/blog/fixture-*),
+//    whose scheduled post is dated 2030-06-15, at five build dates: yesterday, today,
 //    tomorrow, one second before and exactly at midnight Berlin time. Before
-//    the day: no page, no URL, no title anywhere (lists, tags, categories,
-//    feeds, sitemap, search index, llms.txt, JSON-LD); from the day on: there.
-// 3. dist-drafts (test build): the pair is shown with the "scheduled" badge,
+//    the day: no page, no URL, no title anywhere (lists, topics, feeds,
+//    sitemap, search index, llms.txt, ledger, JSON-LD); from the day on: there.
+// 3. dist-drafts (test build): the post is shown with the "scheduled" badge,
 //    as noindex, and is not in its sitemap.
 // 4. The real content: every post in src/content/blog dated after today is
 //    absent from dist/ (the production build of `npm run check`).
@@ -68,18 +68,8 @@ throws(() => resolveBuildDay("2030-6-15"), "unpadded day");
 // ---- 2. production builds at five build dates ---------------------------
 const OUT = ".cache/scheduled";
 rmSync(OUT, { recursive: true, force: true });
-const PAIR = [
-  {
-    url: "/de/blog/fixture-geplant/",
-    title: "[Fixture] Geplanter Beitrag",
-    tag: "/de/blog/tags/fixture-geplant/",
-  },
-  {
-    url: "/en/blog/fixture-scheduled/",
-    title: "[Fixture] A scheduled post",
-    tag: "/en/blog/tags/fixture-scheduled/",
-  },
-];
+const PAIR = [{ url: "/writing/fixture-scheduled/", title: "[Fixture] A scheduled post" }];
+const TOPIC = "/writing/computer-science/";
 
 function build(name, buildDate) {
   const out = join(OUT, name);
@@ -100,7 +90,6 @@ const has = (dir, file, needle) => existsSync(join(dir, file)) && read(join(dir,
 function expectAbsent(name, dir) {
   for (const p of PAIR) {
     expect(!existsSync(page(dir, p.url)), name, `page ${p.url} exists`);
-    expect(!existsSync(page(dir, p.tag)), name, `tag page ${p.tag} exists`);
     expect(!existsSync(join(dir, p.url, "index.md")), name, `Markdown twin of ${p.url} exists`);
     expect(
       !existsSync(join(dir, `og${p.url.replace(/\/$/, "")}.png`)),
@@ -116,14 +105,14 @@ function expectAbsent(name, dir) {
   }
 }
 function expectPresent(name, dir) {
-  const [de, en] = PAIR;
+  const [post] = PAIR;
   for (const p of PAIR) {
     expect(existsSync(page(dir, p.url)), name, `page ${p.url} missing`);
-    expect(existsSync(page(dir, p.tag)), name, `tag page ${p.tag} missing`);
     expect(has(dir, "sitemap.xml", p.url), name, `sitemap lacks ${p.url}`);
     expect(has(dir, "search-index.json", p.url), name, `search index lacks ${p.url}`);
     expect(has(dir, "llms.txt", p.url), name, `llms.txt lacks ${p.url}`);
     expect(has(dir, "llms-full.txt", p.url), name, `llms-full.txt lacks ${p.url}`);
+    expect(has(dir, "ledger.json", p.url), name, `ledger.json lacks ${p.url}`);
     expect(existsSync(join(dir, p.url, "index.md")), name, `Markdown twin of ${p.url} missing`);
     expect(
       existsSync(join(dir, `og${p.url.replace(/\/$/, "")}.png`)),
@@ -131,17 +120,13 @@ function expectPresent(name, dir) {
       `Open Graph image of ${p.url} missing`,
     );
     expect(!/content="noindex"/.test(read(page(dir, p.url))), name, `${p.url} is noindex`);
-    expect(
-      !/class="badge">(Geplant|Scheduled)</.test(read(page(dir, p.url))),
-      name,
-      `${p.url} still marked scheduled`,
-    );
+    expect(!/class="badge">Scheduled</.test(read(page(dir, p.url))), name, `${p.url} still marked scheduled`);
   }
-  expect(has(dir, "de/feed.xml", de.url), name, "German feed lacks the post");
-  expect(has(dir, "en/feed.xml", en.url), name, "English feed lacks the post");
-  expect(has(dir, "de/blog/index.html", de.url), name, "German blog index lacks the post");
-  expect(has(dir, "de/blog/category/notes/index.html", de.url), name, "category page lacks the post");
-  expect(/"@type":"BlogPosting"/.test(read(page(dir, de.url))), name, "no BlogPosting JSON-LD");
+  expect(has(dir, "feed.xml", post.url), name, "feed lacks the post");
+  expect(has(dir, `${TOPIC}feed.xml`, post.url), name, "topic feed lacks the post");
+  expect(has(dir, "writing/index.html", post.url), name, "writing index lacks the post");
+  expect(has(dir, `${TOPIC}index.html`, post.url), name, "topic page lacks the post");
+  expect(/"@type":"BlogPosting"/.test(read(page(dir, post.url))), name, "no BlogPosting JSON-LD");
 }
 
 const CASES = [
@@ -163,7 +148,7 @@ if (resolveBuildDay(undefined) < "2030-06-15") {
   for (const p of PAIR) {
     const html = existsSync(page(drafts, p.url)) ? read(page(drafts, p.url)) : "";
     expect(html !== "", drafts, `scheduled post ${p.url} missing (build:drafts without --fixtures?)`);
-    expect(/class="badge">(Geplant|Scheduled)</.test(html), drafts, `${p.url} has no "scheduled" badge`);
+    expect(/class="badge">Scheduled</.test(html), drafts, `${p.url} has no "scheduled" badge`);
     expect(/<meta name="robots" content="noindex"/.test(html), drafts, `${p.url} is not noindex`);
     expect(!has(drafts, "sitemap.xml", p.url), drafts, `sitemap lists the scheduled ${p.url}`);
   }
@@ -172,27 +157,23 @@ if (resolveBuildDay(undefined) < "2030-06-15") {
 // ---- 4. the real content in dist/ ----------------------------------------
 const today = resolveBuildDay(undefined);
 let future = 0;
-for (const lang of ["de", "en"]) {
-  const dir = join("src/content/blog", lang);
-  if (!existsSync(dir)) continue;
-  for (const file of walk(dir).filter((f) => f.endsWith(".md"))) {
-    const fm = read(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-    const date = fm.match(/^date:\s*"?([^"\s]+)"?\s*$/m)?.[1];
-    if (!date || !isScheduled(new Date(date), today)) continue;
-    future++;
-    const url = `/${lang}/blog/${basename(file, ".md")}/`;
-    const title = fm.match(/^title:\s*"?(.*?)"?\s*$/m)?.[1] ?? "";
-    expect(!existsSync(join("dist", url)), "dist", `scheduled ${url} (date ${date}) was built`);
-    for (const f of outputs("dist")) {
-      const text = read(f);
-      if (text.includes(url)) r.fail("dist", `${f} references the scheduled ${url}`);
-      else if (title.length > 8 && text.includes(title))
-        r.fail("dist", `${f} contains the scheduled "${title}"`);
-    }
+for (const file of walk("src/content/blog").filter((f) => f.endsWith(".md"))) {
+  const fm = read(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const date = fm.match(/^date:\s*"?([^"\s]+)"?\s*$/m)?.[1];
+  if (!date || !isScheduled(new Date(date), today)) continue;
+  future++;
+  const url = `/writing/${basename(file, ".md")}/`;
+  const title = fm.match(/^title:\s*"?(.*?)"?\s*$/m)?.[1] ?? "";
+  expect(!existsSync(join("dist", url)), "dist", `scheduled ${url} (date ${date}) was built`);
+  for (const f of outputs("dist")) {
+    const text = read(f);
+    if (text.includes(url)) r.fail("dist", `${f} references the scheduled ${url}`);
+    else if (title.length > 8 && text.includes(title))
+      r.fail("dist", `${f} contains the scheduled "${title}"`);
   }
 }
 
 r.done(
-  `${units} unit tests; ${CASES.length} production builds (yesterday/today/tomorrow/midnight ±1 s) with the fixture pair; ` +
+  `${units} unit tests; ${CASES.length} production builds (yesterday/today/tomorrow/midnight ±1 s) with the scheduled fixture; ` +
     `dist-drafts marks it; ${future} real post(s) dated after ${today} absent from dist/`,
 );

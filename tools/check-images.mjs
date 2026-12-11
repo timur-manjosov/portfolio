@@ -66,12 +66,12 @@ const ref = {
 expect(count(ref) === 1, "unit", "external image via reference accepted");
 
 // 2. a build with a bad image fails
-const probe = "tests/fixtures/blog/en/zz-image-policy-probe.md";
+const probe = "tests/fixtures/blog/zz-image-policy-probe.md";
 const out = ".cache/image-policy";
 try {
   writeFileSync(
     probe,
-    '---\ntitle: "Image policy probe"\ndescription: "Temporary file of tools/check-images.mjs, deleted after the run."\ndate: 2026-01-01\ncategory: notes\ndraft: true\n---\n\n![](./nothing.png)\n\n![Remote](https://cdn.example/x.png)\n',
+    '---\ntitle: "Image policy probe"\ndescription: "Temporary file of tools/check-images.mjs, deleted after the run."\ndate: 2026-01-01\ntopic: computer-science\ndraft: true\n---\n\n![](./nothing.png)\n\n![Remote](https://cdn.example/x.png)\n',
   );
   const b = spawnSync("node", ["tools/build.mjs", "--drafts", "--fixtures", "--out-dir", out], {
     encoding: "utf8",
@@ -89,15 +89,15 @@ try {
 }
 
 // 3. the fixture image, optimised
-const page = "dist-drafts/de/blog/beispiel-selbst-hosten/index.html";
+const page = "dist-drafts/writing/example-self-hosting/index.html";
 const tag = existsSync(page) ? read(page).match(/<img [^>]*>/)?.[0] : undefined;
 expect(Boolean(tag), page, "no <img> on the fixture page");
 if (tag) {
   const src = tag.match(/ src="([^"]+)"/)?.[1] ?? "";
-  expect(/^\/_astro\/testbild\.[\w-]+\.(webp|avif|png|jpg)$/.test(src), page, `not optimised: ${src}`);
+  expect(/^\/_astro\/test-image\.[\w-]+\.(webp|avif|png|jpg)$/.test(src), page, `not optimised: ${src}`);
   expect(existsSync(join("dist-drafts", src)), page, `${src} missing in dist-drafts`);
   expect(/ width="\d+"/.test(tag) && / height="\d+"/.test(tag), page, "width/height missing (layout shift)");
-  expect(/ alt="Testbild: [^"]+"/.test(tag), page, "alt text lost");
+  expect(/ alt="Test image: [^"]+"/.test(tag), page, "alt text lost");
   expect(!/ style=/.test(tag), page, "style attribute (CSP)");
 }
 

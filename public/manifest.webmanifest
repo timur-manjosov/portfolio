@@ -3,8 +3,8 @@
   "short_name": "Timur M.",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#f9f9ff",
-  "theme_color": "#f9f9ff",
+  "background_color": "#0b0a07",
+  "theme_color": "#0b0a07",
   "icons": [
     {
       "src": "/images/icon-192.png",

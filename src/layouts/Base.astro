@@ -1,0 +1,104 @@
+---
+import Footer from "../components/Footer.astro";
+import Head, { type Feed } from "../components/Head.astro";
+import Header, { type Section } from "../components/Header.astro";
+import Palette from "../components/Palette.astro";
+import { twinPath } from "../lib/markdown-twin";
+import { ogImageFor } from "../lib/og";
+import { type Crumb, globalGraph, type JsonLdNode, type PageType, pageGraph } from "../lib/seo";
+import { t } from "../text";
+
+interface Props {
+  /** Page title without the site name; omit on the home page. */
+  title?: string | undefined;
+  description: string;
+  section?: Section | undefined;
+  ogType?: "website" | "article" | undefined;
+  jsonLd?: JsonLdNode[] | undefined;
+  noindex?: boolean | undefined;
+  feeds?: Feed[] | undefined;
+  article?: { published: Date; modified?: Date | undefined; section?: string } | undefined;
+  pageType?: PageType | undefined;
+  crumbs?: Crumb[] | undefined;
+  mainEntity?: string | undefined;
+  dateModified?: string | undefined;
+  /** The page has a Markdown twin at <path>index.md (src/lib/markdown-twin.ts). */
+  markdownTwin?: boolean | undefined;
+  /** The page shows formulas: preload the maths font (no swap shift). */
+  math?: boolean | undefined;
+}
+
+const {
+  title,
+  description,
+  section = "other",
+  ogType,
+  jsonLd = [],
+  noindex,
+  feeds,
+  article,
+  pageType,
+  crumbs,
+  mainEntity,
+  dateModified,
+  markdownTwin = false,
+  math = false,
+} = Astro.props;
+
+const fullTitle = title ? `${title} – Timur Manjosov` : t["site.homeTitle"];
+const path = Astro.url.pathname;
+const image = ogImageFor(path, noindex);
+const graph = [
+  ...globalGraph(),
+  ...(noindex
+    ? []
+    : pageGraph({
+        path,
+        name: title ?? t["site.homeTitle"],
+        description,
+        type: pageType,
+        crumbs,
+        mainEntity,
+        dateModified,
+        image,
+      })),
+  ...jsonLd,
+];
+const allFeeds: Feed[] = [
+  { title: `Timur Manjosov – ${t["writing.pageTitle"]}`, href: "/feed.xml" },
+  ...(feeds ?? []),
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <Head
+      math={math}
+      fullTitle={fullTitle}
+      description={description}
+      ogType={ogType}
+      jsonLd={graph}
+      noindex={noindex}
+      feeds={allFeeds}
+      article={article}
+      ogImage={image}
+      markdownTwin={markdownTwin && !noindex ? twinPath(path) : undefined}
+      ogImageAlt={image.startsWith("/og/") ? (title ?? t["site.homeTitle"]) : undefined}
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t["skip.content"]}</a>
+    {/* First part of the name of every heading anchor (astro.config.ts). */}
+    <span id="heading-anchor-label" hidden>{t["article.headingLink"]}</span>
+    <Header section={section} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <Footer />
+    <Palette />
+    <script>
+      import "../scripts/reveal.ts";
+    </script>
+  </body>
+</html>

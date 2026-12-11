@@ -1,0 +1,6 @@
+# /etc/sudoers.d/goldbug-publish, written by deploy/apply-on-server.sh (R7 §9.2)
+# with @USER@ replaced by the SSH user that ran it; checked with visudo -cf
+# before it is put in place. The helper itself refuses anything but
+# "apply <release-id>" with the archive on stdin, and "rollback".
+# Remove it with: sudo rm /etc/sudoers.d/goldbug-publish
+@USER@ ALL=(root) NOPASSWD: /usr/local/sbin/goldbug-publish apply *, /usr/local/sbin/goldbug-publish rollback

@@ -1,0 +1,100 @@
+---
+/**
+ * Proof of text (R7 §7) under an article: d (digest of the Markdown twin),
+ * the previous chain hash and h, a "Verify in your browser" button
+ * (src/scripts/verify.ts: fetches the twin, crypto.subtle SHA-256, compares
+ * both values), downloads of the twin and the OpenTimestamps proof, and
+ * the honest note on what all of this does and does not show. Without JS
+ * the button stays hidden; the values and downloads are there.
+ */
+import { formatDate, isoDate } from "../lib/format";
+import type { Block } from "../lib/ledger";
+import { t } from "../text";
+import Icon from "./Icon.astro";
+
+interface Props {
+  block: Block;
+  articleDate: Date;
+}
+const { block, articleDate } = Astro.props;
+const stampDate = block.ots ? new Date(`${block.ots.stamped}T00:00:00Z`) : null;
+const n = String(block.index + 1).padStart(2, "0");
+---
+
+<section
+  class="proof"
+  aria-labelledby="proof-title"
+  data-proof
+  data-twin={block.twin}
+  data-digest={block.digest}
+  data-prev={block.prev}
+  data-hash={block.hash}
+  data-msg-ok={t["proof.ok"]}
+  data-msg-fail={t["proof.fail"]}
+  data-msg-error={t["proof.error"]}
+  data-msg-busy={t["proof.verifying"]}
+>
+  <p class="mark" aria-hidden="true">block #{n}</p>
+  <h2 id="proof-title" class="proof__title">{t["proof.title"]}</h2>
+  <p class="proof__lead">{t["proof.lead"].replace("{n}", n)}</p>
+  <dl class="proof__values">
+    <div>
+      <dt>{t["proof.digest"]}</dt>
+      <dd><code class="hash" data-proof-field="digest">{block.digest}</code></dd>
+    </div>
+    <div>
+      <dt>{t["proof.prev"]}</dt>
+      <dd><code class="hash">{block.prev}</code></dd>
+    </div>
+    <div>
+      <dt>{t["proof.hash"]}</dt>
+      <dd><code class="hash hash--gold">{block.hash}</code></dd>
+    </div>
+  </dl>
+  <p class="proof__formula">{t["proof.formula"]}</p>
+  <div class="proof__actions">
+    <button type="button" class="btn btn--outline" data-proof-verify hidden>
+      <Icon name="check" />
+      {t["proof.verify"]}
+    </button>
+    <a class="btn btn--text" href={block.twin} download={`${block.slug}.md`}>
+      <Icon name="download" />
+      {t["proof.md"]}
+    </a>
+    {
+      block.ots && (
+        <a class="btn btn--text" href={block.ots.url} download>
+          <Icon name="download" />
+          {t["proof.ots"]}
+        </a>
+      )
+    }
+  </div>
+  <p class="proof__result" role="status" data-proof-result></p>
+  <p class="proof__stamp">
+    {t["article.published"]} <time datetime={isoDate(articleDate)}>{formatDate(articleDate)}</time>.
+    {
+      block.ots ? (
+        <>
+          {" "}
+          {t["proof.stamped"]}
+          {stampDate && (
+            <>
+              {" "}
+              <time datetime={isoDate(stampDate)}>{formatDate(stampDate)}</time>
+            </>
+          )}{" "}
+          <span class:list={["status", `status--${block.ots.status}`]}>{t[`proof.${block.ots.status}`]}</span>.{" "}
+          {t["proof.stampedNote"]}
+        </>
+      ) : (
+        <> {t["proof.noStamp"]}</>
+      )
+    }
+  </p>
+  <p class="proof__honest">{t["proof.honest"]}</p>
+</section>
+
+<script>
+  import "../scripts/verify.ts";
+</script>

@@ -1,0 +1,6 @@
+# Tools for `npm run check:python` (lint, types, tests of server/ and
+# tools/*.py). The refresh script itself needs only the standard library.
+#   python3 -m pip install --user -r server/requirements-dev.txt
+ruff==0.16.9
+mypy==2.3.1
+pytest==9.1.1

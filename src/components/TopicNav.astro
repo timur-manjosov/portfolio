@@ -1,0 +1,33 @@
+---
+/** Topic links with counts (real links, the current one marked); "All" leads to /writing/. */
+import { TOPICS } from "../data/topics";
+import { isHidden, type Post, topicUrl } from "../lib/content";
+import type { TopicId } from "../lib/content-schemas";
+import { t } from "../text";
+
+interface Props {
+  posts: Post[];
+  current: TopicId | null;
+}
+const { posts, current } = Astro.props;
+const visible = posts.filter((p) => !isHidden(p));
+const count = (id: TopicId | null) => visible.filter((p) => id === null || p.data.topic === id).length;
+const items = [
+  { id: null, href: "/writing/", label: t["writing.all"] },
+  ...TOPICS.map((topic) => ({ id: topic.id, href: topicUrl(topic.id), label: topic.label })),
+];
+---
+
+<nav class="topics" aria-label={t["writing.topics"]}>
+  <ul>
+    {
+      items.map((i) => (
+        <li>
+          <a class="topic-chip" href={i.href} aria-current={i.id === current ? "page" : undefined}>
+            {i.label} <span class="topic-chip__count">{count(i.id)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>

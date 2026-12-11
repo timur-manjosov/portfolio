@@ -5,6 +5,17 @@
   "rules": {
     "no-inline-style": "error",
     "require-sri": "off",
-    "long-title": ["error", { "maxlength": 90 }]
+    "long-title": [
+      "error",
+      {
+        "maxlength": 90
+      }
+    ],
+    "prefer-native-element": [
+      "error",
+      {
+        "exclude": ["listbox", "option", "combobox"]
+      }
+    ]
   }
 }

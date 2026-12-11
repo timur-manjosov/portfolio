@@ -1,0 +1,14 @@
+# Installed by deploy/apply-on-server.sh as
+# /etc/systemd/system/goldbug-refresh.timer: every six hours, at a fixed
+# minute with a small random delay (not on the hour, when the API is busiest);
+# a run missed while the server was down follows after boot.
+[Unit]
+Description=Refresh the GitHub data of timurmanjosov.com every six hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:17:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

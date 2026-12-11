@@ -1,28 +1,16 @@
 ---
-/** Bilingual fallback 404 (dist/404.html) for unknown paths outside /de/ and /en/. */
-import Head from "../components/Head.astro";
-import NotFound from "../components/NotFound.astro";
-import { globalGraph } from "../lib/seo";
+import Base from "../layouts/Base.astro";
+import { t } from "../text";
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <Head
-      lang="en"
-      fullTitle="404 – Timur Manjosov"
-      description="Page not found / Seite nicht gefunden"
-      jsonLd={globalGraph("en")}
-      noindex
-    />
-  </head>
-  <body>
-    <main id="main" class="container door">
-      <h1>404</h1>
-      <div class="door__options">
-        <NotFound lang="de" level={2} />
-        <NotFound lang="en" level={2} />
-      </div>
-    </main>
-  </body>
-</html>
+<Base title={t["notFound.title"]} description={t["notFound.text"]} noindex>
+  <div class="container page not-found">
+    <p class="mark" aria-hidden="true">404 / ciphertext</p>
+    <h1 class="page-title not-found__title">{t["notFound.title"]}</h1>
+    <p class="cipher not-found__cipher" aria-hidden="true">{t["footer.cipher"]}</p>
+    <p class="page-lead">{t["notFound.text"]}</p>
+    <p class="page-actions">
+      <a class="btn btn--gold" href="/">{t["notFound.home"]}</a>
+    </p>
+  </div>
+</Base>

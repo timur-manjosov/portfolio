@@ -82,13 +82,20 @@ export function loadPrivateFile(file) {
         ? { name: imp.name, address: imp.address, email: imp.email, phone: imp.phone ?? null }
         : null,
     },
-    aboutExtra: { de: aboutExtraFor("de"), en: aboutExtraFor("en") },
+    // English only since the Gold-Bug relaunch (R7-D2): the German file is
+    // still read (and leak-checked below) but no longer published.
+    aboutExtra: aboutExtraFor("en"),
   };
+  const aboutExtraDe = aboutExtraFor("de");
   const warnings = [];
+  if (aboutExtraDe)
+    warnings.push(
+      "about_extra.de is set or content/de/about-extra.md exists: the site is English only, it is not published",
+    );
   if (imp && !imprintComplete) {
     warnings.push("legal.imprint is incomplete (needs name, address, email): no imprint page is generated");
   }
-  return { file, parsed, data, warnings };
+  return { file, parsed, data, warnings, aboutExtraDe };
 }
 
 /**
@@ -129,9 +136,12 @@ export function secretValues(loaded) {
   add("legal.imprint.phone", imp?.phone);
   // Phone numbers also leak with different spacing.
   if (imp?.phone) add("legal.imprint.phone", imp.phone.replace(/[\s()/-]/g, ""));
-  for (const lang of ["de", "en"]) {
-    // Long lines of a private text are distinctive; short ones ("## Hobbys") are not.
-    for (const line of data.aboutExtra[lang]?.split("\n") ?? []) {
+  // Long lines of a private text are distinctive; short ones ("## Hobbys") are not.
+  for (const [lang, text] of [
+    ["en", data.aboutExtra],
+    ["de", loaded.aboutExtraDe],
+  ]) {
+    for (const line of text?.split("\n") ?? []) {
       if (line.trim().length >= 40) add(`about_extra.${lang}`, line);
     }
   }

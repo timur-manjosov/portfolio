@@ -1,0 +1,9 @@
+---
+/** Section mark in mono, e.g. "01 / work" (decorative numbering; the heading says the same in words). */
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+<p class="mark" aria-hidden="true">{text}</p>

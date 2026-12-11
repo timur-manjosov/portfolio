@@ -1,28 +1,32 @@
 /**
- * Markdown twins (brief R6 §2.5 B, llmstxt.org): every content page is also
- * published as plain Markdown at `<page URL>index.md`, linked from the page
- * with `<link rel="alternate" type="text/markdown">`. Posts, projects and the
- * pages About, Now and Uses have one; legal pages and contact do not (their
- * text depends on private data, and they are not content).
+ * Markdown twins (llmstxt.org): every content page is also published as
+ * plain Markdown at `<page URL>index.md`, linked from the page with
+ * `<link rel="alternate" type="text/markdown">`. Articles, project pages
+ * and About have one; legal pages and contact do not (their text depends
+ * on private data, and they are not content).
  *
  * The twin is the Markdown source as written, with a small header (title,
  * URL, dates, language, author), HTML comments removed and site-relative
  * links made absolute, so it stands on its own outside the site. Formulas
- * stay TeX, which language models read better than MathML.
+ * stay TeX.
+ *
+ * An article's twin is also what the ledger hashes (src/lib/ledger.ts): it
+ * must be byte-for-byte deterministic. It depends only on the source file
+ * and the constants below, never on the build time
+ * (tests/ledger/test_ledger.py builds twice and compares).
  */
 import { aboutExtra, person, SITE_URL } from "../data/site";
-import type { Lang } from "../i18n/ui";
-import { isoDate } from "../i18n/utils";
-import { allPages, allPosts, allProjects, isHidden, pageUrl, postUrl, projectUrl } from "./content";
-
-export const TWIN_PAGES = ["about", "now", "uses"];
+import { allPosts, allProjects, isHidden, page, postUrl, projectUrl } from "./content";
+import { isoDate } from "./format";
 
 export interface Twin {
   /** HTML page URL (path). */
   url: string;
-  lang: Lang;
+  slug: string;
   kind: "post" | "project" | "page";
   title: string;
+  /** Article date (YYYY-MM-DD), posts only. */
+  date?: string | undefined;
   markdown: string;
 }
 
@@ -32,33 +36,33 @@ export const twinPath = (url: string) => `${url}index.md`;
 const yaml = (s: string) => JSON.stringify(s);
 
 /** An inline SVG figure as words: its <title> and <desc> (both are required by the image policy). */
-function svgText(svg: string, lang: Lang): string {
+function svgText(svg: string): string {
   const pick = (tag: string) =>
     svg
       .match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1]
       ?.replace(/\s+/g, " ")
       .trim();
   const parts = [pick("title"), pick("desc")].filter(Boolean).join(". ");
-  return `*[${lang === "de" ? "Grafik" : "Figure"}: ${parts}]*`;
+  return `*[Figure: ${parts}]*`;
 }
 
 /** Site-relative links and images → absolute; comments and formula
  *  descriptions out; images and inline SVG figures become their text
  *  alternative, figure captions stay. */
-export function standalone(body: string, lang: Lang): string {
+export function standalone(body: string): string {
   return (
     body
+      .replace(/\r\n?/g, "\n")
       .replace(/<!--[\s\S]*?-->\n?/g, "")
       // A formula's spoken description ("$tex %% words$", rehype-temml) is
       // for screen readers; the twin keeps plain TeX.
       .replace(/\s*(?<!\\)%%[^$\n]*(?=\$)/g, "")
-      .replace(/<svg\b[\s\S]*?<\/svg>/g, (svg) => svgText(svg, lang))
+      .replace(/<svg\b[\s\S]*?<\/svg>/g, (svg) => svgText(svg))
       .replace(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/g, (_, c: string) => `\n\n${c.trim()}`)
       .replace(/<\/?figure[^>]*>/g, "")
-      .replace(/!\[([^\]]*)\]\((?!https?:)[^)]*\)/g, (_, alt: string) =>
-        lang === "de" ? `*[Bild: ${alt}]*` : `*[Image: ${alt}]*`,
-      )
+      .replace(/!\[([^\]]*)\]\((?!https?:)[^)]*\)/g, (_, alt: string) => `*[Image: ${alt}]*`)
       .replace(/\]\((\/[^)\s]*)\)/g, (_, path: string) => `](${SITE_URL}${path})`)
+      .replace(/[ \t]+$/gm, "")
       .replace(/\n{3,}/g, "\n\n")
       .trim()
   );
@@ -66,7 +70,6 @@ export function standalone(body: string, lang: Lang): string {
 
 function render(o: {
   url: string;
-  lang: Lang;
   title: string;
   description: string;
   date?: Date | undefined;
@@ -79,74 +82,83 @@ function render(o: {
     `url: ${SITE_URL}${o.url}`,
     ...(o.date ? [`date: ${isoDate(o.date)}`] : []),
     ...(o.updated ? [`updated: ${isoDate(o.updated)}`] : []),
-    `language: ${o.lang}`,
+    "language: en",
     `author: ${yaml(person.name)}`,
     `description: ${yaml(o.description)}`,
     "---",
   ];
-  return `${head.join("\n")}\n\n# ${o.title}\n\n${standalone(o.body, o.lang)}\n`;
+  return `${head.join("\n")}\n\n# ${o.title}\n\n${standalone(o.body)}\n`;
+}
+
+/** The article twin alone (the ledger and the studio use it). */
+export function postTwin(p: {
+  slug: string;
+  data: { title: string; description: string; date: Date; updated?: Date | undefined };
+  body?: string | undefined;
+}): string {
+  return render({
+    url: postUrl(p),
+    title: p.data.title,
+    description: p.data.description,
+    date: p.data.date,
+    updated: p.data.updated,
+    body: p.body ?? "",
+  });
 }
 
 /** All twins of the build (hidden posts never). */
 export async function allTwins(): Promise<Twin[]> {
-  const [posts, projects, pages] = await Promise.all([allPosts(), allProjects(), allPages()]);
+  const [posts, projects, about, now] = await Promise.all([
+    allPosts(),
+    allProjects(),
+    page("about"),
+    page("now"),
+  ]);
   const twins: Twin[] = [];
   for (const p of posts) {
     if (isHidden(p)) continue;
-    const d = p.entry.data;
-    const url = postUrl(p);
     twins.push({
-      url,
-      lang: p.lang,
+      url: postUrl(p),
+      slug: p.slug,
       kind: "post",
-      title: d.title,
-      markdown: render({
-        url,
-        lang: p.lang,
-        title: d.title,
-        description: d.description,
-        date: d.date,
-        updated: d.updated,
-        body: p.entry.body ?? "",
-      }),
+      title: p.data.title,
+      date: isoDate(p.data.date),
+      markdown: postTwin(p),
     });
   }
   for (const p of projects) {
-    const d = p.entry.data;
     const url = projectUrl(p);
     twins.push({
       url,
-      lang: p.lang,
+      slug: p.slug,
       kind: "project",
-      title: d.title,
+      title: p.data.title,
       markdown: render({
         url,
-        lang: p.lang,
-        title: d.title,
-        description: d.summary,
-        updated: d.updated,
-        body: p.entry.body ?? "",
+        title: p.data.title,
+        description: p.data.summary,
+        updated: p.data.updated,
+        body: p.body ?? "",
       }),
     });
   }
-  for (const p of pages) {
-    if (!TWIN_PAGES.includes(p.slug) || p.entry.data.noindex) continue;
-    const d = p.entry.data;
-    const url = pageUrl(p);
-    // About may have a private addition (shown on the page, so in the twin too).
-    const extra = p.slug === "about" ? aboutExtra[p.lang] : null;
+  if (about && !about.data.noindex) {
+    // About carries the now section and the private addition, as on the page.
+    const nowPart = now
+      ? `\n\n## Now\n\n*Updated ${isoDate(now.data.updated ?? new Date(0))}.*\n\n${now.body ?? ""}`
+      : "";
+    const extra = aboutExtra ? `\n\n${aboutExtra}` : "";
     twins.push({
-      url,
-      lang: p.lang,
+      url: "/about/",
+      slug: "about",
       kind: "page",
-      title: d.title,
+      title: about.data.title,
       markdown: render({
-        url,
-        lang: p.lang,
-        title: d.title,
-        description: d.description,
-        updated: d.updated,
-        body: `${p.entry.body ?? ""}${extra ? `\n\n${extra}` : ""}`,
+        url: "/about/",
+        title: about.data.title,
+        description: about.data.description,
+        updated: about.data.updated,
+        body: `${about.body ?? ""}${extra}${nowPart}`,
       }),
     });
   }

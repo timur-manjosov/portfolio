@@ -1,0 +1,52 @@
+# Installed by deploy/apply-on-server.sh as
+# /etc/systemd/system/goldbug-refresh.service; @DATA_DIR@ and @WEB_ROOT@ are
+# replaced with the directories read from the Caddyfile (never stored in the
+# repository). Refreshes <web root>/data/github.json from the public GitHub
+# API as the unprivileged user goldbug; a failed run keeps the previous file
+# (server/refresh_github.py). Started by goldbug-refresh.timer.
+[Unit]
+Description=Refresh the GitHub data of timurmanjosov.com
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=goldbug
+Group=goldbug
+UMask=0022
+ExecStart=/usr/bin/python3 -I /usr/local/lib/goldbug/refresh_github.py --output @DATA_DIR@/github.json --require-from @WEB_ROOT@/current/data/github.json
+TimeoutStartSec=300
+MemoryMax=256M
+TasksMax=16
+
+# Hardening: the only writable path is the data directory; no privileges,
+# no devices, no other users' files, network only over IPv4/IPv6 (and a
+# local socket for name resolution).
+ProtectSystem=strict
+ReadWritePaths=@DATA_DIR@
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM

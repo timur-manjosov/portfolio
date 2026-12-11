@@ -1,6 +1,6 @@
 /**
  * Images in Markdown content (brief R5 §2.5). An image lives next to its
- * post (`src/content/blog/<lang>/<slug>/figure.png`, written as
+ * post (`src/content/blog/<slug>/figure.png`, written as
  * `![What the figure shows](./<slug>/figure.png)`); Astro optimises it at
  * build time (hashed file under /_astro/, width and height set, lazy).
  *

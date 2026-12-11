@@ -1,0 +1,56 @@
+---
+import Chart from "../../components/Chart.astro";
+import Mark from "../../components/Mark.astro";
+import WorkTable, { type Row } from "../../components/WorkTable.astro";
+import Base from "../../layouts/Base.astro";
+import { allProjects, projectUrl } from "../../lib/content";
+import { formatNumber } from "../../lib/format";
+import { githubData, languageFilter, repoName } from "../../lib/github-data";
+import { totalWeekly } from "../../lib/github-schema";
+import { absolute, itemList } from "../../lib/seo";
+import { t } from "../../text";
+
+const data = githubData();
+const projects = await allProjects();
+const rows: Row[] = data.repos.map((repo) => {
+  const p = projects.find((x) => repoName(x.data.repo) === repo.name);
+  return {
+    repo,
+    project: p ? { title: p.data.title, summary: p.data.summary, url: projectUrl(p) } : undefined,
+  };
+});
+const total = data.repos.reduce((a, r) => a + r.commits, 0);
+const list = itemList(
+  "/work/",
+  rows.map((r) => ({ name: r.project?.title ?? r.repo.name, url: r.project?.url ?? r.repo.url })),
+);
+---
+
+<Base
+  title={t["work.pageTitle"]}
+  description={t["work.description"]}
+  section="work"
+  pageType="CollectionPage"
+  mainEntity={`${absolute("/work/")}#list`}
+  jsonLd={[list]}
+>
+  <div class="container page">
+    <header class="page-head">
+      <Mark text="01 / work" />
+      <h1 class="page-title">{t["work.pageTitle"]}</h1>
+      <p class="page-lead">{t["work.lead"]}</p>
+    </header>
+    <dl class="metrics">
+      <div class="metric">
+        <dt>{t["work.commits"]}</dt>
+        <dd class="metric__value gradient-text" data-metric="commits">{formatNumber(total)}</dd>
+      </div>
+      <div class="metric">
+        <dt>{t["work.projects"]}</dt>
+        <dd class="metric__value gradient-text" data-metric="projects">{formatNumber(data.repos.length)}</dd>
+      </div>
+    </dl>
+    <Chart weekly={totalWeekly(data.repos)} end={new Date(data.generated_at)} id="chart-work" title={t["work.chartLabel"]} />
+    <WorkTable rows={rows} generatedAt={new Date(data.generated_at)} filter={languageFilter(data.repos)} />
+  </div>
+</Base>

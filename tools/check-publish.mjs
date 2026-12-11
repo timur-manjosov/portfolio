@@ -36,7 +36,7 @@ const expect = (cond, where, msg) => {
   cases++;
   if (!cond) r.fail(where, msg);
 };
-if (!existsSync("dist/de/index.html")) {
+if (!existsSync("dist/writing/index.html")) {
   console.error("✗ publish: dist/ missing, run `npm run build` first");
   process.exit(1);
 }
@@ -49,6 +49,7 @@ const ids = {
   broken: "20261030T120000Z-cccccccccccc",
   d: "20261030T130000Z-dddddddddddd",
   e: "20261030T140000Z-eeeeeeeeeeee",
+  f: "20261030T150000Z-ffffffffffff",
 };
 
 /** A release directory like deploy/build-release.sh makes, from a copy of dist/. */
@@ -94,12 +95,12 @@ const show = (label, p) =>
 try {
   const srcA = release(ids.a);
   const srcB = release(ids.b, (site) => {
-    cpSync(join(site, "de/now"), join(site, "de/neu-im-test"), { recursive: true });
-    const now = join(site, "en/now/index.html");
+    cpSync(join(site, "about"), join(site, "new-in-test"), { recursive: true });
+    const now = join(site, "contact/index.html");
     writeFileSync(now, readFileSync(now, "utf8").replace("</main>", "<p>changed in the test</p></main>"));
   });
-  // Passes every precondition, fails the HTTP check: /de/blog/ is missing.
-  const srcBroken = release(ids.broken, (site) => rmSync(join(site, "de/blog/index.html")));
+  // Passes every precondition, fails the HTTP check: /about/ is missing.
+  const srcBroken = release(ids.broken, (site) => rmSync(join(site, "about/index.html")));
   const srcD = release(ids.d);
   const srcE = release(ids.e);
 
@@ -115,8 +116,8 @@ try {
   expect(current() === `releases/${ids.a}`, "dry run", "current changed");
   expect(!existsSync(join(web, "releases", ids.b)), "dry run", "release unpacked");
   expect(!existsSync(join(web, "releases/HISTORY")), "dry run", "HISTORY written");
-  expect(/new pages \(1\):\s+\/de\/neu-im-test\//.test(p.stdout), "dry run", "new page not listed");
-  expect(/changed pages \(1\):\s+\/en\/now\//.test(p.stdout), "dry run", "changed page not listed");
+  expect(/new pages \(1\):\s+\/new-in-test\//.test(p.stdout), "dry run", "new page not listed");
+  expect(/changed pages \(1\):\s+\/contact\//.test(p.stdout), "dry run", "changed page not listed");
   expect(/Scheduled posts/.test(p.stdout), "dry run", "no section for scheduled posts");
 
   // 2. Publish B.
@@ -124,9 +125,9 @@ try {
   expect(p.status === 0, "publish", `exit ${p.status}: ${out(p)}`);
   expect(current() === `releases/${ids.b}`, "publish", `current is ${current()}`);
   expect(history().join() === [ids.a, ids.b].join(), "publish", `history ${history()}`);
-  // The new page, its Markdown twin (de/now/ is copied with index.md) and the changed /en/now/.
+  // The new page, its Markdown twin (about/ is copied with index.md) and the changed /contact/.
   expect(/3 new or changed URL\(s\) checked/.test(p.stdout), "publish", "changed URLs not checked over HTTP");
-  expect(existsSync(join(web, "current/de/neu-im-test/index.html")), "publish", "new page not served");
+  expect(existsSync(join(web, "current/new-in-test/index.html")), "publish", "new page not served");
 
   // 3. A release that fails the HTTP check: switched back, removed.
   p = publish("--release", srcBroken);
@@ -135,7 +136,7 @@ try {
   expect(current() === `releases/${ids.b}`, "failed check", `current is ${current()}`);
   expect(!existsSync(join(web, "releases", ids.broken)), "failed check", "broken release left behind");
   expect(history().join() === [ids.a, ids.b].join(), "failed check", `history ${history()}`);
-  expect(/\/de\/blog\/: HTTP 404/.test(p.stderr), "failed check", "failure not reported");
+  expect(/\/about\/: HTTP 404/.test(p.stderr), "failed check", "failure not reported");
 
   // 4. Rollback, dry run first.
   p = publish("--rollback", "--dry-run");
@@ -222,6 +223,33 @@ try {
   expect(
     p.status === 1 && /precondition/.test(p.stderr) && current() === before,
     "checksum mismatch",
+    out(p),
+  );
+
+  // 7b. A build with a symlink in it (Caddy would serve its target): refused
+  // before anything changes, although every checksum matches.
+  const linked = release(ids.f, (site) => symlinkSync("/etc/passwd", join(site, "passwd")));
+  const stageF = join(tmp, "stage", ids.f);
+  cpSync(linked, stageF, { recursive: true });
+  cpSync("deploy/publish-on-server.sh", join(stageF, "publish-on-server.sh"));
+  writeFileSync(join(stageF, "check-urls.txt"), "");
+  run("bash", [
+    "-c",
+    `cd "${stageF}" && sha256sum site.tar.gz expected-headers.tsv check-urls.txt publish-on-server.sh >PUBLISH.SHA256SUMS`,
+  ]);
+  p = script(
+    "--apply",
+    "--local",
+    "--web-root",
+    web,
+    "--base-url",
+    "http://127.0.0.1:9",
+    "--stage-dir",
+    stageF,
+  );
+  expect(
+    p.status === 1 && /not files or directories/.test(p.stderr) && current() === before,
+    "symlink in the build",
     out(p),
   );
 

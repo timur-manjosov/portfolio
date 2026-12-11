@@ -38,12 +38,20 @@ if (!files.length && existsSync("private")) {
 }
 
 const r = reporter("private data leak check");
-if (!files.length) {
+// The SSH alias of the studio (private/studio.env) is private too: it names
+// the server (R7 §8). Searched like a value of the YAML file.
+const studioEnv = join("private", "studio.env");
+const studioTarget = existsSync(studioEnv)
+  ? readFileSync(studioEnv, "utf8").match(/^\s*PUBLISH_SSH_TARGET\s*=\s*"?([^"\s]+)"?\s*$/m)?.[1]
+  : undefined;
+if (!files.length && !studioTarget) {
   console.log("- private data leak check: skipped (no private/*.yaml; nothing to compare against)");
   process.exit(0);
 }
 
 const secrets = [];
+if (studioTarget && studioTarget.length >= 4)
+  secrets.push({ field: "PUBLISH_SSH_TARGET", value: studioTarget, file: studioEnv });
 for (const file of files) {
   try {
     for (const s of secretValues(loadPrivateFile(file))) secrets.push({ ...s, file });

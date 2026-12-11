@@ -8,17 +8,19 @@
 // dependency. What it checks:
 //
 // - every URL of the sitemap answers 200 with text/html, without a redirect
-//   (the only redirects the site makes on purpose are the language door on
-//   "/" and the table in deploy/site-config.json; both are checked
-//   separately against that file);
+//   (the only redirects the site makes on purpose are the table in
+//   deploy/site-config.json, checked separately against that file; "/"
+//   answers 200 for every Accept-Language: no language door since R7);
 // - on every page: the security headers of deploy/site-config.json, the CSP
 //   core directives and no 'unsafe-*', HSTS (https only), canonical = URL,
-//   hreflang alternates that link back, JSON-LD that parses, no noindex;
-// - robots.txt, llms.txt, llms-full.txt, both feeds (well-formed XML with
-//   items), security.txt (Expires in the future);
-// - 404 behaviour (status 404, noindex) in both languages;
-// - the Bitcoin post in both languages; no scheduled or draft post is
-//   reachable or listed (dates from src/content, Berlin calendar days);
+//   no hreflang (English only), JSON-LD that parses, no noindex;
+// - robots.txt, llms.txt, llms-full.txt, the site feed and every topic feed
+//   (well-formed XML with items), security.txt (Expires in the future),
+//   /ledger.json (one block per public article) and /data/github.json
+//   (schema 1, short cache);
+// - 404 behaviour (status 404, noindex);
+// - the Bitcoin post; no scheduled or draft post is reachable or listed
+//   (dates from src/content, Berlin calendar days);
 // - the Content-Type of the Markdown twins (a WARNUNG, not a FEHLER: it
 //   depends on the server's MIME table, DECISIONS R6-D12).
 //
@@ -142,21 +144,17 @@ function checkHeaders(where, h) {
 
 // ---- local content: which posts must be public, which must not ------------------
 const posts = [];
-for (const lang of ["de", "en"]) {
-  for (const f of readdirSync(`src/content/blog/${lang}`).filter((n) => n.endsWith(".md"))) {
-    const fm = parseYaml(
-      readFileSync(`src/content/blog/${lang}/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1],
-    );
-    posts.push({
-      lang,
-      slug: f.slice(0, -3),
-      url: `/${lang}/blog/${f.slice(0, -3)}/`,
-      key: fm.translationKey,
-      hidden: Boolean(fm.draft) || isScheduled(new Date(fm.date), today),
-      draft: Boolean(fm.draft),
-    });
-  }
+for (const f of readdirSync("src/content/blog").filter((n) => n.endsWith(".md"))) {
+  const fm = parseYaml(readFileSync(`src/content/blog/${f}`, "utf8").match(/^---\n([\s\S]*?)\n---/)[1]);
+  posts.push({
+    slug: f.slice(0, -3),
+    url: `/writing/${f.slice(0, -3)}/`,
+    topic: fm.topic,
+    hidden: Boolean(fm.draft) || isScheduled(new Date(fm.date), today),
+    draft: Boolean(fm.draft),
+  });
 }
+const BITCOIN = "bitcoin-what-gets-decided-in-the-coming-decades";
 
 // ---- 1. sitemap and every page ----------------------------------------------------
 const sitemap = await get("/sitemap.xml");
@@ -197,25 +195,10 @@ await all(locs, async (loc) => {
   }
 });
 
-// hreflang: every alternate exists and links back.
-await all([...pages.entries()], async ([path, { links }]) => {
-  const self = `${SITE}${path}`;
-  for (const alt of links.filter((l) => l.rel === "alternate" && l.hreflang && l.hreflang !== "x-default")) {
-    if (alt.href === self) continue;
-    const other = pathOf(alt.href);
-    let back = pages.get(other)?.links;
-    if (!back) {
-      const res = await get(other);
-      if (res.status !== 200) {
-        fehler(path, `hreflang ${alt.hreflang} → ${other}: Status ${res.status || res.error}`);
-        continue;
-      }
-      back = linkTags(res.body);
-    }
-    if (!back.some((l) => l.rel === "alternate" && l.hreflang && l.href === self))
-      fehler(path, `hreflang ${alt.hreflang} → ${other} verweist nicht zurück`);
-  }
-});
+// English only (R7): no page announces another language.
+for (const [path, { links }] of pages)
+  if (links.some((l) => l.rel === "alternate" && l.hreflang))
+    fehler(path, "hreflang-Alternative auf einer rein englischen Seite");
 
 // ---- 2. Markdown twins (Content-Type only a warning) --------------------------------
 const twins = [
@@ -265,14 +248,57 @@ if (llms && !/^# \S/.test(llms)) fehler("/llms.txt", "beginnt nicht mit einer H1
 if (llms && !/^> \S/m.test(llms)) fehler("/llms.txt", "keine Kurzbeschreibung (Blockquote)");
 if (llmsFull && Buffer.byteLength(llmsFull) > 1.5e6) warnung("/llms-full.txt", "größer als 1,5 MB");
 const feeds = {};
-for (const lang of ["de", "en"]) {
-  const path = `/${lang}/feed.xml`;
+const topics = [...new Set(posts.filter((p) => !p.hidden).map((p) => p.topic))];
+for (const path of ["/feed.xml", ...topics.map((t) => `/writing/${t}/feed.xml`)]) {
   const body = await text(path, "");
-  feeds[lang] = body;
+  feeds[path] = body;
   if (!body) continue;
   if (!/^<\?xml/.test(body) || !/<rss\b/.test(body) || !wellFormed(body))
     fehler(path, "kein wohlgeformtes RSS");
   if (!/<item>/.test(body)) fehler(path, "keine Einträge");
+}
+{
+  const body = await text("/ledger.json", "application/json");
+  let ledgerData = null;
+  try {
+    ledgerData = body ? JSON.parse(body) : null;
+  } catch {
+    fehler("/ledger.json", "kein gültiges JSON");
+  }
+  if (ledgerData) {
+    const urls = new Set((ledgerData.blocks ?? []).map((b) => pathOf(b.url)));
+    for (const p of posts.filter((x) => !x.hidden))
+      if (!urls.has(p.url)) warnung(p.url, "öffentlich, aber nicht im Ledger (neuer Build nötig)");
+    for (const p of posts.filter((x) => x.hidden))
+      if (urls.has(p.url)) fehler(p.url, "Entwurf oder geplanter Artikel im Ledger");
+    if (ledgerData.blocks?.length && ledgerData.head !== ledgerData.blocks.at(-1).hash)
+      fehler("/ledger.json", "head ≠ Hash des letzten Blocks");
+  }
+}
+{
+  const path = config.githubData.path;
+  const res = await get(path);
+  if (res.status !== 200) fehler(path, `Status ${res.status || res.error}`);
+  else {
+    checkHeaders(path, res.headers);
+    if (res.headers.get("cache-control") !== config.githubData.cacheControl)
+      fehler(
+        path,
+        `Cache-Control ${res.headers.get("cache-control") ?? "fehlt"} statt ${config.githubData.cacheControl}`,
+      );
+    try {
+      const data = JSON.parse(res.body);
+      if (data.schema !== 1 || !Array.isArray(data.repos)) fehler(path, "nicht Schema 1");
+      const age = (Date.now() - Date.parse(data.generated_at)) / 36e5;
+      if (!(age < 24))
+        warnung(
+          path,
+          `Daten ${Number.isFinite(age) ? `${age.toFixed(0)} h` : "unbekannt"} alt (Timer läuft?)`,
+        );
+    } catch {
+      fehler(path, "kein gültiges JSON");
+    }
+  }
 }
 if (security.status === 200) {
   const expires = security.body.match(/^Expires:\s*(.+)$/m)?.[1];
@@ -287,43 +313,40 @@ if (security.status === 200) {
   );
 }
 
-// ---- 4. 404, language door, redirects ------------------------------------------------------
+// ---- 4. 404, no language door, redirects ------------------------------------------------
 const marker = `verify-live-${Date.now().toString(36)}`;
-for (const lang of ["de", "en"]) {
-  const path = `/${lang}/${marker}/`;
+for (const path of [`/${marker}/`, `/writing/${marker}/`]) {
   const res = await get(path);
   if (res.status !== 404) fehler(path, `Status ${res.status || res.error} statt 404`);
   else if (!/noindex/.test(robotsMeta(res.body))) fehler(path, "404-Seite ohne noindex");
 }
-const door = config.languageDoor;
-for (const [al, want] of [
-  ["de-DE,de;q=0.9", door.match],
-  ["en-US,en;q=0.9", door.default],
-]) {
-  const res = await get(door.path, { "Accept-Language": al });
-  if (res.status !== door.status || res.headers.get("location") !== want)
+for (const al of ["de-DE,de;q=0.9", "en-US,en;q=0.9", ""]) {
+  const res = await get("/", al ? { "Accept-Language": al } : {});
+  if (res.status !== 200)
     fehler(
-      `${door.path} (${al})`,
-      `Sprachtür: ${res.status} → ${res.headers.get("location")} statt ${door.status} → ${want}`,
+      `/ (${al || "ohne Accept-Language"})`,
+      `Status ${res.status} → ${res.headers.get("location") ?? "–"} statt 200`,
     );
 }
 await all(config.redirects, async (r) => {
-  const res = await get(r.from);
+  // A glob source ("/de/blog/tags/*") is probed with one made-up name.
+  const from = r.from.endsWith("*") ? `${r.from.slice(0, -1)}verify-live-probe/` : r.from;
+  const res = await get(from);
   const location = res.headers.get("location") ?? "";
   if (
     res.status !== r.status ||
     (location !== r.to && location !== `${SITE}${r.to}` && location !== `${base}${r.to}`)
   )
-    fehler(r.from, `Weiterleitung ${res.status} → ${location || "–"} statt ${r.status} → ${r.to}`);
+    fehler(from, `Weiterleitung ${res.status} → ${location || "–"} statt ${r.status} → ${r.to}`);
 });
 
 // ---- 5. posts: the Bitcoin post exists, nothing scheduled is reachable ----------------------------
-const listings = [sitemap.body, llms, llmsFull, feeds.de ?? "", feeds.en ?? ""];
-for (const p of posts.filter((x) => x.key === "bitcoin-coming-decades" && !x.hidden)) {
+const listings = [sitemap.body, llms, llmsFull, ...Object.values(feeds)];
+for (const p of posts.filter((x) => x.slug === BITCOIN && !x.hidden)) {
   if (!locs.includes(`${SITE}${p.url}`)) fehler(p.url, "Bitcoin-Artikel fehlt in der Sitemap");
   if ((await get(p.url)).status !== 200) fehler(p.url, "Bitcoin-Artikel nicht erreichbar");
 }
-if (!posts.some((x) => x.key === "bitcoin-coming-decades" && !x.hidden && x.lang === "de"))
+if (!posts.some((x) => x.slug === BITCOIN && !x.hidden))
   warnung("Bitcoin-Artikel", `laut src/content am ${today} noch nicht öffentlich`);
 await all(
   posts.filter((p) => p.hidden),

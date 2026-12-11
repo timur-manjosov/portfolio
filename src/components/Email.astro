@@ -1,0 +1,22 @@
+---
+/**
+ * The public e-mail address as HTML character references: readable and
+ * clickable without JS, but not plain text for the simplest harvesters.
+ * Renders nothing when the private file has no address.
+ */
+interface Props {
+  address: string | null;
+  /** Link text instead of the address itself. */
+  text?: string | undefined;
+  class?: string | undefined;
+}
+const { address, text, class: className } = Astro.props;
+const encode = (value: string) => [...value].map((c) => `&#${c.codePointAt(0)};`).join("");
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const html = address
+  ? `<a${className ? ` class="${escapeHtml(className)}"` : ""} href="${encode(`mailto:${address}`)}">${text ? escapeHtml(text) : encode(address)}</a>`
+  : "";
+---
+
+{address && <Fragment set:html={html} />}

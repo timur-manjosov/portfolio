@@ -1,0 +1,55 @@
+---
+/**
+ * /imprint/ (a dynamic route so that it can produce no page at all). Generated ONLY when the private file has a complete
+ * `legal.imprint` (name, address, email); otherwise this route produces no
+ * page and the footer shows no link. No legal text is written here: the page
+ * only lays out the fields from the private file.
+ */
+import Email from "../components/Email.astro";
+import Mark from "../components/Mark.astro";
+import { legal } from "../data/site";
+import Base from "../layouts/Base.astro";
+import { t } from "../text";
+
+export function getStaticPaths() {
+  return legal.imprint ? [{ params: { legal: "imprint" } }] : [];
+}
+const imprint = legal.imprint as NonNullable<typeof legal.imprint>;
+---
+
+<Base title={t["imprint.title"]} description={t["imprint.description"]} noindex>
+  <article class="container page">
+    <header class="page-head">
+      <Mark text="imprint" />
+      <h1 class="page-title">{t["imprint.title"]}</h1>
+    </header>
+    <div class="prose">
+      <h2>{t["imprint.provider"]}</h2>
+      <address>
+        {imprint.name}
+        {
+          imprint.address.map((line) => (
+            <>
+              <br />
+              {line}
+            </>
+          ))
+        }
+      </address>
+      <h2>{t["imprint.contact"]}</h2>
+      <p>
+        {t["contact.email"]}: <Email address={imprint.email} />
+        {
+          imprint.phone && (
+            <>
+              <br />
+              {t["imprint.phone"]}: {imprint.phone}
+            </>
+          )
+        }
+      </p>
+      <h2>{t["imprint.responsible"]}</h2>
+      <p>{imprint.name}</p>
+    </div>
+  </article>
+</Base>

@@ -1,65 +1,68 @@
 ---
-import type { Lang } from "../i18n/ui";
-import { localePath, useTranslations } from "../i18n/utils";
+/**
+ * Site header: name, the four sections, the command palette button and the
+ * theme switch. Both buttons are `hidden` in the HTML (they need JS) and
+ * revealed by their scripts; /theme-init.js sets `.js` on <html> before
+ * first paint, and the CSS reserves their place, so nothing shifts.
+ */
+import { t } from "../text";
 import Icon from "./Icon.astro";
-import LangSwitch from "./LangSwitch.astro";
 
-export type Section = "home" | "about" | "projects" | "blog" | "now" | "contact" | "search" | "other";
-
+export type Section = "home" | "work" | "writing" | "about" | "contact" | "other";
 interface Props {
-  lang: Lang;
   section: Section;
-  alternates: Partial<Record<Lang, string>>;
-  fallback?: string | undefined;
 }
-
-const { lang, section, alternates, fallback } = Astro.props;
-const t = useTranslations(lang);
-
-const items: { id: Section; label: string; href: string }[] = [
-  { id: "about", label: t("nav.about"), href: localePath(lang, "about/") },
-  { id: "projects", label: t("nav.projects"), href: localePath(lang, "projects/") },
-  { id: "blog", label: t("nav.blog"), href: localePath(lang, "blog/") },
-  { id: "now", label: t("nav.now"), href: localePath(lang, "now/") },
-  { id: "contact", label: t("nav.contact"), href: localePath(lang, "contact/") },
+const { section } = Astro.props;
+const items: { id: Section; href: string; label: string }[] = [
+  { id: "work", href: "/work/", label: t["nav.work"] },
+  { id: "writing", href: "/writing/", label: t["nav.writing"] },
+  { id: "about", href: "/about/", label: t["nav.about"] },
+  { id: "contact", href: "/contact/", label: t["nav.contact"] },
 ];
+const isPage = (href: string) => Astro.url.pathname === href;
 ---
 
 <header class="site-header">
-  <div class="container container--wide site-header__inner">
-    <a class="brand" href={localePath(lang)} aria-current={section === "home" ? "page" : undefined}>
-      <span class="brand__mark" aria-hidden="true">TM</span>
-      <span>Timur Manjosov</span>
+  <div class="site-header__inner">
+    <a class="brand" href="/" aria-current={isPage("/") ? "page" : undefined}>
+      <span class="brand__mark" aria-hidden="true">‡</span>
+      <span class="brand__name">Timur Manjosov</span>
     </a>
-    <nav class="site-nav" aria-label={t("nav.label")}>
+    <nav class="site-nav" aria-label={t["nav.label"]}>
       <ul>
         {
-          items.map((item) => (
+          items.map((i) => (
             <li>
-              <a href={item.href} aria-current={item.id === section ? "page" : undefined}>
-                {item.label}
-                {item.id === section && <span class="nav-indicator" aria-hidden="true"></span>}
+              <a
+                href={i.href}
+                aria-current={isPage(i.href) ? "page" : section === i.id ? "true" : undefined}
+              >
+                {i.label}
               </a>
             </li>
           ))
         }
       </ul>
     </nav>
-    <div class="header-tools">
-      <a
-        class="icon-button"
-        href={localePath(lang, "search/")}
-        aria-current={section === "search" ? "page" : undefined}
+    <div class="site-tools">
+      <button
+        type="button"
+        class="tool-button palette-button"
+        data-palette-open
+        hidden
+        aria-haspopup="dialog"
+        aria-controls="palette"
+        aria-keyshortcuts="Control+K Meta+K"
       >
         <Icon name="search" />
-        <span class="visually-hidden">{t("nav.search")}</span>
-      </a>
-      <button type="button" class="icon-button theme-toggle" data-theme-toggle hidden aria-pressed="false">
-        <Icon name="moon" class="icon-moon" />
-        <Icon name="sun" class="icon-sun" />
-        <span class="visually-hidden">{t("theme.toDark")}</span>
+        <span class="visually-hidden">{t["palette.open"]}</span>
+        <kbd class="palette-button__kbd" aria-hidden="true" data-kbd>Ctrl K</kbd>
       </button>
-      <LangSwitch lang={lang} alternates={alternates} fallback={fallback} />
+      <button type="button" class="tool-button theme-toggle" data-theme-toggle hidden aria-pressed="false">
+        <Icon name="moon" class="theme-toggle__moon" />
+        <Icon name="sun" class="theme-toggle__sun" />
+        <span class="visually-hidden">{t["theme.toggle"]}</span>
+      </button>
     </div>
   </div>
 </header>

@@ -1,9 +1,9 @@
 // Open the right content file in your editor (docs/PUBLISHING.md).
 //
-//   npm run edit:now                       /now, German (--lang en for English)
-//   npm run edit -- about [--lang en]      any page: about, now, uses, contact, privacy, …
-//   npm run edit -- post <slug> [--lang en]
-//   npm run edit -- project <slug> [--lang en]
+//   npm run edit:now                       the now part of /about/
+//   npm run edit -- about                  any page: about, now, contact, privacy
+//   npm run edit -- post <slug>
+//   npm run edit -- project <slug>
 //
 // The editor is $VISUAL, else $EDITOR, else nano, else vi. When the editor
 // closes:
@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { berlinDay } from "../src/lib/schedule.ts";
+import { touchUpdated } from "./content-lib.mjs";
 import { validateContent } from "./content-validate.mjs";
 
 function fail(message) {
@@ -27,26 +28,21 @@ function fail(message) {
 }
 
 let positionals;
-let values;
 try {
-  ({ positionals, values } = parseArgs({ allowPositionals: true, options: { lang: { type: "string" } } }));
+  ({ positionals } = parseArgs({ allowPositionals: true, options: {} }));
 } catch (e) {
   fail(e.message);
 }
 const [what, slug] = positionals;
-if (values.lang && !["de", "en"].includes(values.lang)) fail(`--lang must be de or en, not "${values.lang}"`);
 
-/** The file for a slug in a collection; without --lang German first, then English. */
+/** The file for a slug in a collection (English only since R7). */
 function find(collection, name) {
-  const langs = values.lang ? [values.lang] : ["de", "en"];
-  for (const lang of langs) {
-    const file = join("src/content", collection, lang, `${name}.md`);
-    if (existsSync(file)) return file;
-  }
-  const known = readdirSync(join("src/content", collection, langs[0]))
+  const file = join("src/content", collection, `${name}.md`);
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) && existsSync(file)) return file;
+  const known = readdirSync(join("src/content", collection))
     .filter((n) => n.endsWith(".md"))
     .map((n) => n.slice(0, -3));
-  fail(`no ${collection} "${name}" in ${langs.join("/")}. Known: ${known.join(", ")}`);
+  fail(`no ${collection} "${name}". Known: ${known.join(", ")}`);
 }
 
 // Typed as a string: untyped, TypeScript resolved readFileSync(file, "utf8")
@@ -56,14 +52,14 @@ function find(collection, name) {
 let file = "";
 let collection;
 if (what === "post" || what === "project") {
-  if (!slug) fail(`usage: npm run edit -- ${what} <slug> [--lang de|en]`);
+  if (!slug) fail(`usage: npm run edit -- ${what} <slug>`);
   collection = what === "post" ? "blog" : "projects";
   file = find(collection, slug);
 } else if (what) {
   collection = "pages";
   file = find("pages", what);
 } else {
-  fail("usage: npm run edit -- <page | post <slug> | project <slug>> [--lang de|en]   (or npm run edit:now)");
+  fail("usage: npm run edit -- <page | post <slug> | project <slug>>   (or npm run edit:now)");
 }
 
 function editorCommand() {
@@ -87,12 +83,9 @@ if (after === before) {
   console.log("no changes.");
 } else if (collection !== "blog") {
   const today = berlinDay(new Date());
-  const fm = after.match(/^---\n([\s\S]*?)\n---/);
-  if (fm) {
-    const yaml = /^updated:.*$/m.test(fm[1])
-      ? fm[1].replace(/^updated:.*$/m, `updated: ${today}`)
-      : `${fm[1]}\nupdated: ${today}`;
-    after = `---\n${yaml}\n---${after.slice(fm[0].length)}`;
+  const touched = touchUpdated(collection, before, after, today);
+  if (touched !== after) {
+    after = touched;
     writeFileSync(file, after);
     console.log(`saved; updated: ${today}`);
   }

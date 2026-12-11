@@ -504,8 +504,9 @@ elif [[ -d "${SITE_DIR}/current" ]]; then
   mv -T "${SITE_DIR}/current.next" "${SITE_DIR}/current"
 fi
 if [[ -n "${OLD_CURRENT}" ]]; then
-  undo ln -sfn "${OLD_CURRENT}" "${SITE_DIR}/current.next"
+  # The undo log is replayed in reverse: record the rename first.
   undo mv -T "${SITE_DIR}/current.next" "${SITE_DIR}/current"
+  undo ln -sfn "${OLD_CURRENT}" "${SITE_DIR}/current.next"
 else
   undo rm -f -- "${SITE_DIR}/current"
 fi

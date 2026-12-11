@@ -45,10 +45,14 @@ rmSync(CACHE, { recursive: true, force: true });
 const base = join(CACHE, "tamper-base");
 mkdirSync(base, { recursive: true });
 writeFileSync(join(base, "ledger.json"), JSON.stringify(ledger));
+// Twins and, once articles are stamped, their proofs: without the proofs the
+// verifier rejects every variant, so no tamper case would test anything.
 for (const b of ledger.blocks) {
-  const path = new URL(b.twin).pathname;
-  mkdirSync(join(base, dirname(path)), { recursive: true });
-  cpSync(join(dist, path), join(base, path));
+  for (const url of [b.twin, b.ots?.url].filter(Boolean)) {
+    const path = new URL(url).pathname;
+    mkdirSync(join(base, dirname(path)), { recursive: true });
+    cpSync(join(dist, path), join(base, path));
+  }
 }
 const ORIGIN = new URL(ledger.blocks[0]?.url ?? "https://timurmanjosov.com/").origin;
 const variant = (name, change) => {

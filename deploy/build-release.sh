@@ -29,6 +29,11 @@
 #                     file, or the versioned snapshot if there is none. A failed
 #                     fetch keeps the previous file and never stops the release;
 #                     on the server the refresh timer replaces the data anyway.
+#   --no-ots          skip OpenTimestamps. By default every article whose current
+#                     text has no proof is stamped (tools/ots.mjs stamp) and
+#                     pending proofs are upgraded, so the release links them.
+#                     Needs the `ots` client and network; failures never stop
+#                     the release. New proofs land in timestamps/: commit them.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -37,6 +42,7 @@ private_file="private/site.private.yaml"
 allow_dirty=0
 test_only=0
 github_refresh=1
+ots=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --private)
@@ -47,13 +53,16 @@ while [[ $# -gt 0 ]]; do
     --allow-dirty) allow_dirty=1 ;;
     --test-only) test_only=1 ;;
     --no-github-refresh) github_refresh=0 ;;
+    --no-ots) ots=0 ;;
     *) echo "error: unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
 done
 
-# A release must correspond to a commit; otherwise the id would lie.
-if [[ ${allow_dirty} -eq 0 && -n "$(git status --porcelain)" ]]; then
+# A release must correspond to a commit; otherwise the id would lie. The one
+# exception is timestamps/: proofs that an earlier run stamped and that are
+# not committed yet (they are additive and checked against the text).
+if [[ ${allow_dirty} -eq 0 && -n "$(git status --porcelain -- . ':(exclude)timestamps')" ]]; then
   echo "error: working tree is not clean. Commit first (or pass --allow-dirty for a test build)." >&2
   exit 1
 fi
@@ -85,6 +94,15 @@ fi
 # from a state that passes every check.
 npm ci
 npm run check
+
+# OpenTimestamps for the texts that `npm run check` just built (dist/ has
+# the same twins as the release build: the ledger does not depend on the
+# private data). Never fails the release.
+# A --test-only rehearsal never stamps (no real proofs from a test run).
+if [[ ${ots} -eq 1 && ${test_only} -eq 0 ]]; then
+  node tools/ots.mjs stamp --dist dist || echo "OpenTimestamps: stamp failed, releasing without new proofs" >&2
+  node tools/ots.mjs upgrade || echo "OpenTimestamps: upgrade failed" >&2
+fi
 
 # The release build: validates the private file and refuses incomplete data,
 # test values and visible TODO( markers (tools/build.mjs --release).
@@ -119,4 +137,8 @@ if [[ ${test_only} -eq 1 ]]; then
   exit 0
 fi
 echo "${id}" >release/LATEST
+if [[ -n "$(git status --porcelain -- timestamps)" ]]; then
+  echo "  new or upgraded OpenTimestamps proofs in timestamps/: commit them:"
+  echo "    git add timestamps && git commit -m 'chore(timestamps): proofs for the articles'"
+fi
 echo "next: deploy/stage.sh <ssh-target>"

@@ -13,7 +13,8 @@
 //   release --allow-test-values: builds, but reports the test values found in
 //           the output (the path deploy/build-release.sh --test-only takes)
 //   test switches (R5): release refuses --fixtures, --build-date and the
-//           environment variables CONTENT_FIXTURES / BUILD_DATE; a public
+//           environment variables CONTENT_FIXTURES / BUILD_DATE /
+//           LEDGER_TIMESTAMPS; a public
 //           build ignores CONTENT_FIXTURES without --fixtures; an invalid
 //           --build-date fails
 //
@@ -165,6 +166,12 @@ const cases = [
     ["--release", "--private", EXAMPLE],
     "never contains fixtures",
     { CONTENT_FIXTURES: "1" },
+  ],
+  [
+    "release-env-timestamps",
+    ["--release", "--private", EXAMPLE],
+    "LEDGER_TIMESTAMPS is a test switch",
+    { LEDGER_TIMESTAMPS: ".cache/ledger/timestamps" },
   ],
   ["public-bad-date", ["--build-date", "2030-02-30"], "not a valid day"],
 ];

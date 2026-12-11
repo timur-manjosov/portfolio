@@ -15,7 +15,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { allTwins } from "./markdown-twin";
 
 /** Code-point comparison (deterministic, like Python's sorted()). */
@@ -46,7 +46,8 @@ export function chain(prevHex: string, digestHex: string): string {
 
 export const digestOf = (markdown: string): string => sha256(Buffer.from(markdown, "utf8")).toString("hex");
 
-const TIMESTAMPS = join(process.cwd(), "timestamps");
+/** timestamps/ of the repository; LEDGER_TIMESTAMPS points test builds elsewhere (a release refuses it). */
+export const TIMESTAMPS = resolve(process.cwd(), process.env.LEDGER_TIMESTAMPS || "timestamps");
 
 interface StampInfo {
   stamped: string;

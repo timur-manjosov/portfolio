@@ -1,4 +1,5 @@
-// The Python parts (server/refresh_github.py, its tests, tools/*.py):
+// The Python parts (server/refresh_github.py, its tests, tools/*.py and the
+// ledger verifier tests/ledger/verify_ledger.py):
 // ruff (lint + format), mypy --strict and pytest, with the settings of
 // server/pyproject.toml. Tools: server/requirements-dev.txt.
 //
@@ -9,9 +10,12 @@ import { reporter } from "./lib.mjs";
 
 const r = reporter("python");
 const CONFIG = "server/pyproject.toml";
-const tools = readdirSync("tools")
-  .filter((f) => f.endsWith(".py"))
-  .map((f) => `tools/${f}`);
+const tools = [
+  ...readdirSync("tools")
+    .filter((f) => f.endsWith(".py"))
+    .map((f) => `tools/${f}`),
+  "tests/ledger/verify_ledger.py",
+];
 const env = { ...process.env, MYPYPATH: "server", PYTHONDONTWRITEBYTECODE: "1" };
 
 const steps = [

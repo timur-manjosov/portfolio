@@ -112,7 +112,10 @@ for (const u of LARGE_USES) {
   const escaped = u.selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const rule = global.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
   if (!rule.includes(`font-size: var(--${u.sizeVar})`))
-    r.fail("global.css", `${u.selector} carries gradient text but does not use font-size: var(--${u.sizeVar})`);
+    r.fail(
+      "global.css",
+      `${u.selector} carries gradient text but does not use font-size: var(--${u.sizeVar})`,
+    );
 }
 
 const surfaces = ["color-bg", "color-card", "color-sunk", "color-glow"];

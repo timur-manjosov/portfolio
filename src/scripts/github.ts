@@ -4,7 +4,8 @@
  * refreshes it every six hours), validates it with the same schema code as
  * the build, and only then updates numbers, dates, sparklines and the
  * charts with textContent/setAttribute. Repositories tagged later appear as
- * new rows linking to GitHub. Any error: the page stays as it was, silently.
+ * new rows linking to GitHub. Data that lacks a repository of the build, and
+ * any error: the page stays as it was, silently.
  * Also runs the language filter of /work/ (hidden without JS).
  */
 import { formatNumber, formatShort, isoDate } from "../lib/format";
@@ -92,6 +93,17 @@ function updateChart(id: string, weekly: number[]): void {
   fig.querySelector("[data-chart-area]")?.setAttribute("d", areaPath(pts, h ?? 300));
 }
 
+/**
+ * Live data must still contain every repository the page was built with;
+ * otherwise the totals would disagree with the table (e.g. a showcase topic
+ * removed by mistake). Such data is ignored as a whole.
+ */
+function covers(data: GithubData): boolean {
+  const names = new Set(data.repos.map((r) => r.name));
+  const built = document.querySelectorAll<HTMLElement>("tr[data-repo], [data-repo-page]");
+  return [...built].every((el) => names.has(el.dataset.repo ?? el.dataset.repoPage ?? ""));
+}
+
 function apply(data: GithubData): void {
   const generated = new Date(data.generated_at);
   for (const table of document.querySelectorAll<HTMLElement>("[data-work-table]")) {
@@ -109,7 +121,7 @@ function apply(data: GithubData): void {
       tr.querySelector("[data-spark]")?.setAttribute("d", sparkPath(repo.weekly));
       tr.dataset.last = repo.last_commit;
     }
-    // Rows of repositories that are no longer in the data keep their build values; order by last commit.
+    // Order by last commit (covers() guarantees every built row is in the data).
     const rows = [...body.querySelectorAll<HTMLTableRowElement>("tr[data-repo]")];
     rows.sort((a, b) => (b.dataset.last ?? "").localeCompare(a.dataset.last ?? ""));
     body.append(...rows);
@@ -152,7 +164,7 @@ if (document.querySelector("[data-work-table], [data-repo-page]")) {
     .then((r) => (r.ok ? r.json() : null))
     .then((value: unknown) => {
       const data = parseGithubData(value);
-      if (data) apply(data);
+      if (data && covers(data)) apply(data);
     })
     .catch(() => {
       // Silent: the numbers of the build stay.

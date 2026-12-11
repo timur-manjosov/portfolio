@@ -22,10 +22,14 @@ Safety rules
   at most ``MAX_PAGES`` times per repository.
 * Every string that ends up on the website is length-capped and stripped of
   control characters; the website itself only ever inserts it as text.
+* With ``--require-from FILE`` every repository named in that schema-1 file
+  (on the server: the data the live release was built with) must still be
+  in the new data. A missing showcase topic or a renamed repository then
+  keeps the previous file instead of emptying the table.
 
 Usage
 -----
-``python3 refresh_github.py --output /path/to/github.json``
+``python3 refresh_github.py --output /path/to/github.json [--require-from /path/to/built.json]``
 """
 
 from __future__ import annotations
@@ -52,7 +56,9 @@ TOPIC: Final = "showcase"
 API_VERSION: Final = "2026-03-10"
 USER_AGENT: Final = "timurmanjosov.com-github-refresh/1"
 TIMEOUT_SECONDS: Final = 20
-#: Pages of 100 commits followed per repository (caps one repo at 1,000 commits).
+#: Entries per page requested from the API (its maximum).
+PER_PAGE = 100
+#: Pages followed per listing (caps one repository at 1,000 commits).
 MAX_PAGES: Final = 10
 #: Repositories kept at most (the table on the site stays readable).
 MAX_REPOS: Final = 40
@@ -68,7 +74,7 @@ RECENT: Final = 5
 NAME_RE: Final = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 SHA_RE: Final = re.compile(r"^[0-9a-f]{40}$")
 TIME_RE: Final = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-CONTROL_RE: Final = re.compile(r"[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩]")
+CONTROL_RE: Final = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
 NEXT_RE: Final = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
@@ -366,10 +372,7 @@ def build_repo(
     for sha, _, _ in inside:
         if not SHA_RE.match(sha):
             raise FetchError(f"{name}: bad commit hash {sha!r}")
-    if inside:
-        last = iso(min(inside[0][1], now))
-    else:
-        last = iso(parse_time(meta.get("pushed_at")))
+    last = iso(min(inside[0][1], now)) if inside else iso(parse_time(meta.get("pushed_at")))
     language = clean(meta.get("language"), MAX_LANGUAGE) or None
     return {
         "name": name,
@@ -404,7 +407,7 @@ def showcase_repos(transport: Transport) -> list[Mapping[str, Any]]:
     FetchError
         On any failed request or malformed listing.
     """
-    url: str | None = f"{API}/users/{USER}/repos?type=owner&per_page=100"
+    url: str | None = f"{API}/users/{USER}/repos?type=owner&per_page={PER_PAGE}"
     found: list[Mapping[str, Any]] = []
     pages = 0
     while url and pages < MAX_PAGES:
@@ -453,7 +456,7 @@ def repo_commits(transport: Transport, name: str, since: datetime) -> list[tuple
     """
     if not NAME_RE.match(name):
         raise FetchError(f"bad repository name {name!r}")
-    query = urllib.parse.urlencode({"since": iso(since), "per_page": 100})
+    query = urllib.parse.urlencode({"since": iso(since), "per_page": PER_PAGE})
     url: str | None = f"{API}/repos/{USER}/{urllib.parse.quote(name)}/commits?{query}"
     out: list[tuple[str, datetime, str]] = []
     pages = 0
@@ -498,7 +501,10 @@ def collect(transport: Transport, now: datetime) -> Data:
         If the result does not validate.
     """
     since = window_start(now)
-    repos = [build_repo(meta, repo_commits(transport, str(meta.get("name")), since), now) for meta in showcase_repos(transport)]
+    repos = [
+        build_repo(meta, repo_commits(transport, str(meta.get("name")), since), now)
+        for meta in showcase_repos(transport)
+    ]
     return finish(repos, now, "api")
 
 
@@ -532,6 +538,29 @@ def finish(repos: list[Repo], now: datetime, source: str) -> Data:
     return data
 
 
+def is_time(value: object) -> bool:
+    """Tell whether ``value`` is a real UTC moment written as ``YYYY-MM-DDTHH:MM:SSZ``.
+
+    Parameters
+    ----------
+    value : object
+        Any decoded JSON value.
+
+    Returns
+    -------
+    bool
+        ``True`` for e.g. ``2026-12-09T18:02:11Z``; ``False`` for other
+        forms and for impossible dates such as 30 February or hour 24.
+    """
+    if not isinstance(value, str) or not TIME_RE.match(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
 def validate(data: object) -> None:
     """Check a value against schema version 1.
 
@@ -554,7 +583,7 @@ def validate(data: object) -> None:
     assert isinstance(data, dict)
     need(set(data) == {"schema", "generated_at", "window_weeks", "source", "repos"}, "unexpected top-level keys")
     need(data["schema"] == SCHEMA_VERSION, "unknown schema version")
-    need(isinstance(data["generated_at"], str) and bool(TIME_RE.match(data["generated_at"])), "bad generated_at")
+    need(is_time(data["generated_at"]), "bad generated_at")
     need(data["window_weeks"] == WINDOW_WEEKS, "window_weeks is not 26")
     need(data["source"] in ("api", "git-clone"), "bad source")
     repos = data["repos"]
@@ -567,24 +596,36 @@ def validate(data: object) -> None:
             "unexpected repo keys",
         )
         name = repo["name"]
-        need(isinstance(name, str) and bool(NAME_RE.match(name)) and name not in names, f"bad or duplicate name {name!r}")
+        need(
+            isinstance(name, str) and bool(NAME_RE.match(name)) and name not in names, f"bad or duplicate name {name!r}"
+        )
         names.add(name)
         need(repo["url"] == f"https://github.com/{USER}/{name}", f"{name}: bad url")
-        need(isinstance(repo["description"], str) and len(repo["description"]) <= MAX_DESCRIPTION, f"{name}: bad description")
-        need(repo["language"] is None or (isinstance(repo["language"], str) and 0 < len(repo["language"]) <= MAX_LANGUAGE), f"{name}: bad language")
+        need(
+            isinstance(repo["description"], str) and len(repo["description"]) <= MAX_DESCRIPTION,
+            f"{name}: bad description",
+        )
+        need(
+            repo["language"] is None
+            or (isinstance(repo["language"], str) and 0 < len(repo["language"]) <= MAX_LANGUAGE),
+            f"{name}: bad language",
+        )
         weekly = repo["weekly"]
         need(
-            isinstance(weekly, list) and len(weekly) == WINDOW_WEEKS and all(type(n) is int and 0 <= n for n in weekly),
+            isinstance(weekly, list) and len(weekly) == WINDOW_WEEKS and all(type(n) is int and n >= 0 for n in weekly),
             f"{name}: bad weekly",
         )
         need(type(repo["commits"]) is int and repo["commits"] == sum(weekly), f"{name}: commits != sum(weekly)")
-        need(isinstance(repo["last_commit"], str) and bool(TIME_RE.match(repo["last_commit"])), f"{name}: bad last_commit")
+        need(
+            is_time(repo["last_commit"]),
+            f"{name}: bad last_commit",
+        )
         recent = repo["recent"]
         need(isinstance(recent, list) and len(recent) <= min(RECENT, repo["commits"]), f"{name}: bad recent")
         for commit in recent:
             need(isinstance(commit, dict) and set(commit) == {"sha", "date", "subject"}, f"{name}: bad commit keys")
             need(isinstance(commit["sha"], str) and bool(SHA_RE.match(commit["sha"])), f"{name}: bad sha")
-            need(isinstance(commit["date"], str) and bool(TIME_RE.match(commit["date"])), f"{name}: bad commit date")
+            need(is_time(commit["date"]), f"{name}: bad commit date")
             need(isinstance(commit["subject"], str) and len(commit["subject"]) <= MAX_SUBJECT, f"{name}: bad subject")
 
 
@@ -636,7 +677,37 @@ def write_atomic(path: Path, raw: bytes) -> None:
         raise
 
 
-def main(argv: Sequence[str] | None = None, transport: Transport = urllib_transport, now: datetime | None = None) -> int:
+def required_names(path: Path) -> set[str]:
+    """Read the repository names a new file must keep.
+
+    Parameters
+    ----------
+    path : Path
+        A schema-1 file, e.g. the ``data/github.json`` of the live release.
+
+    Returns
+    -------
+    set of str
+        The names of its repositories.
+
+    Raises
+    ------
+    ValueError
+        If the file is not valid schema-1 data.
+    OSError
+        If it cannot be read.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{path}: not JSON ({error})") from error
+    validate(data)
+    return {repo["name"] for repo in data["repos"]}
+
+
+def main(
+    argv: Sequence[str] | None = None, transport: Transport = urllib_transport, now: datetime | None = None
+) -> int:
     """Run one refresh.
 
     Parameters
@@ -655,20 +726,29 @@ def main(argv: Sequence[str] | None = None, transport: Transport = urllib_transp
     """
     parser = argparse.ArgumentParser(description="Refresh the GitHub activity data of timurmanjosov.com.")
     parser.add_argument("--output", required=True, type=Path, help="JSON file to replace")
+    parser.add_argument(
+        "--require-from", type=Path, help="schema-1 file whose repositories the new data must all contain"
+    )
     args = parser.parse_args(argv)
     output: Path = args.output
+    require_from: Path | None = args.require_from
     if not output.parent.is_dir():
         print(f"refresh_github: directory {output.parent} does not exist", file=sys.stderr)
         return 2
     moment = (now or datetime.now(UTC)).replace(microsecond=0)
     try:
-        raw = serialize(collect(transport, moment))
+        required = required_names(require_from) if require_from else set()
+        data = collect(transport, moment)
+        missing = sorted(required - {repo["name"] for repo in data["repos"]})
+        if missing:
+            raise ValueError(f"missing repositories {', '.join(missing)} (showcase topic removed?)")
+        raw = serialize(data)
         write_atomic(output, raw)
     except (FetchError, ValueError, OSError) as error:
         print(f"refresh_github: {error}; kept the previous file", file=sys.stderr)
         return 1
-    data = json.loads(raw)
-    print(f"refresh_github: {len(data['repos'])} repositories, {sum(r['commits'] for r in data['repos'])} commits → {output}")
+    total = sum(r["commits"] for r in data["repos"])
+    print(f"refresh_github: {len(data['repos'])} repositories, {total} commits → {output}")
     return 0
 
 

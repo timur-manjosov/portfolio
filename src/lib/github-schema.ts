@@ -40,8 +40,12 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const keys = (o: Record<string, unknown>, want: string[]) =>
   Object.keys(o).sort().join() === [...want].sort().join();
+/** A real UTC moment in exactly this form: the round trip rejects 2026-02-30 and 24:00. */
 const isTime = (v: unknown): v is string =>
-  typeof v === "string" && TIME.test(v) && !Number.isNaN(Date.parse(v));
+  typeof v === "string" &&
+  TIME.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  `${new Date(v).toISOString().slice(0, 19)}Z` === v;
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6;
 
 /** The value if it is valid schema-1 data, otherwise `null` (never throws). */

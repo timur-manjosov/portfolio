@@ -77,8 +77,6 @@ function parseArgs(argv) {
     throw new Error("a release is always built with the real date (no --build-date, no BUILD_DATE)");
   if (opts.release && process.env.CONTENT_FIXTURES)
     throw new Error("CONTENT_FIXTURES is set in the environment; a release never contains fixtures");
-  if (opts.release && (process.env.GITHUB_API_BASE || process.env.GITHUB_META_CACHE))
-    throw new Error("GITHUB_API_BASE / GITHUB_META_CACHE are test switches; a release talks to the real API");
   if (opts.release && opts.drafts) throw new Error("--release and --drafts exclude each other");
   if (opts.allowTest && !opts.release) throw new Error("--allow-test-values only makes sense with --release");
   if (opts.release && !opts.privateFile) opts.privateFile = DEFAULT_PRIVATE_FILE;

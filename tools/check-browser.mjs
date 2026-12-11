@@ -15,7 +15,8 @@
 //      closes and gives focus back; the theme command works
 //   5. work table: the language filter (only where every language has ≥ 2
 //      projects) hides and shows rows with aria-pressed in sync; fresh
-//      /data/github.json updates the numbers, broken JSON changes nothing
+//      /data/github.json updates the numbers; broken JSON, and valid data that
+//      lacks a repository of the build, change nothing
 //   6. proof box: "Verify in your browser" recomputes d_i and h_i and says ok;
 //      a changed twin is reported as a mismatch
 //   7. feeds are well-formed XML; a sample of old URLs redirects to pages
@@ -332,8 +333,12 @@ for (const scheme of ["light", "dark"]) {
   fresh.repos[0].commits += 1000;
   fresh.repos[0].weekly[25] += 1000;
   const total = fresh.repos.reduce((s, x) => s + x.commits, 0);
+  // Valid data that lacks a repository of the build (a showcase topic removed
+  // by mistake) must be ignored as a whole.
+  const shrunk = { ...fresh, repos: fresh.repos.slice(1) };
   for (const [label, body, expectChange] of [
     ["fresh data", JSON.stringify(fresh), true],
+    ["data without a built repository", JSON.stringify(shrunk), false],
     ["broken data", '{"schema":1,"repos":[{"name":"<img src=x onerror=alert(1)>"}]}', false],
     ["not JSON", "<html>", false],
   ]) {

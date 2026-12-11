@@ -22,9 +22,13 @@
 #   --test-only       rehearse the whole pipeline with a test file: test values
 #                     are allowed, the release is marked TEST-ONLY, release/LATEST
 #                     is not updated, and stage.sh / apply-on-server.sh refuse it.
-#   --github-meta     fetch public GitHub facts for projects with `repo:` during
-#                     the release build only (GITHUB_META=1, src/lib/github-meta.ts;
-#                     npm run publish sets it). Never fails the build.
+#   --no-github-refresh
+#                     skip fetching fresh GitHub data (offline). By default the
+#                     release build first runs server/refresh_github.py into
+#                     .cache/github.json (git-ignored); the build renders that
+#                     file, or the versioned snapshot if there is none. A failed
+#                     fetch keeps the previous file and never stops the release;
+#                     on the server the refresh timer replaces the data anyway.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -32,7 +36,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 private_file="private/site.private.yaml"
 allow_dirty=0
 test_only=0
-github_meta=0
+github_refresh=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --private)
@@ -42,7 +46,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --allow-dirty) allow_dirty=1 ;;
     --test-only) test_only=1 ;;
-    --github-meta) github_meta=1 ;;
+    --no-github-refresh) github_refresh=0 ;;
     *) echo "error: unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -58,6 +62,24 @@ fi
   exit 1
 }
 
+# Fresh GitHub data first, so that the checks below already see what the
+# release will render. Standard library Python only; no token: the public
+# API allows 60 requests an hour, one refresh needs one per showcase
+# repository plus one.
+if [[ ${github_refresh} -eq 1 ]]; then
+  mkdir -p .cache
+  # --require-from: every repository of the versioned snapshot must still be
+  # there (a showcase topic not yet set keeps the snapshot instead).
+  if python3 -I server/refresh_github.py --output .cache/github.json \
+    --require-from src/data/github-snapshot.json; then
+    echo "GitHub data: fresh (.cache/github.json)"
+  elif [[ -f .cache/github.json ]]; then
+    echo "GitHub data: refresh failed, using the previous .cache/github.json" >&2
+  else
+    echo "GitHub data: refresh failed, using the versioned snapshot" >&2
+  fi
+fi
+
 # Clean install from the lockfile, then the full quality gate (public mode,
 # which also runs the leak check against private/). A release is only built
 # from a state that passes every check.
@@ -68,11 +90,7 @@ npm run check
 # test values and visible TODO( markers (tools/build.mjs --release).
 release_args=(--private "${private_file}")
 [[ ${test_only} -eq 1 ]] && release_args+=(--allow-test-values)
-if [[ ${github_meta} -eq 1 ]]; then
-  GITHUB_META=1 npm run build:release -- "${release_args[@]}"
-else
-  npm run build:release -- "${release_args[@]}"
-fi
+npm run build:release -- "${release_args[@]}"
 
 id="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short=12 HEAD)"
 out="release/${id}"

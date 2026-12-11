@@ -28,7 +28,7 @@ from typing import Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
 
-from refresh_github import (  # noqa: E402
+from refresh_github import (
     USER,
     Repo,
     build_repo,

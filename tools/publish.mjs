@@ -307,7 +307,7 @@ async function releaseDir() {
     if (!existsSync(join(dir, "site.tar.gz"))) throw new Error(`${dir}/site.tar.gz not found`);
     return dir;
   }
-  const args = ["deploy/build-release.sh", "--private", opts.private, "--github-meta"];
+  const args = ["deploy/build-release.sh", "--private", opts.private];
   if (opts["allow-dirty"]) args.push("--allow-dirty");
   await must("bash", args, "deploy/build-release.sh");
   return resolve("release", readFileSync("release/LATEST", "utf8").trim());

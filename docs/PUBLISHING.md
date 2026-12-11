@@ -1,259 +1,220 @@
 # Veröffentlichen ohne Code
 
-Für Timur. Inhalte sind Markdown-Dateien unter `src/content/`. Veröffentlichen
-heißt: Datei schreiben, committen, `npm run publish`. Es gibt keinen Admin im
-Internet, kein Login und keinen zusätzlichen Server-Prozess. Caddy wird dabei
-weder geändert noch neu geladen.
+Für Timur. Inhalte sind Markdown-Dateien unter `src/content/`. Seit Revision 7
+(Gold-Bug) gibt es zwei Wege, die dasselbe tun:
 
-Voraussetzung: Die **erste** Veröffentlichung ist über die vorhandene Kette
-gelaufen (`docs/GO-LIVE.md`, Schritte 1–10). Erst danach gibt es auf dem
-Server `<web root>/releases/` und den Symlink `current`, auf den `publish`
-umschaltet. Vorher bricht `publish` mit einem Hinweis darauf ab.
+- **Gold-Bug Studio** (`npm run studio`): eine lokale Schreib-App im Browser.
+  Schreiben, Vorschau, Bilder, Commit, Veröffentlichen.
+- **Terminal:** `npm run new:post`, `npm run edit`, `npm run publish`.
 
-## 1. Einen Artikel schreiben
+Es gibt keinen Admin im Internet, kein Login und keinen zusätzlichen
+Server-Prozess für die Inhalte. Caddy wird beim Veröffentlichen weder
+geändert noch neu geladen. Die Seite ist nur noch englisch.
 
-```sh
-npm run new:post -- --title "Mein Titel" --lang de --category math-crypto
-```
+Voraussetzung: Der Livegang ist gelaufen (`./go-live.sh`, `docs/GO-LIVE.md`).
+Er richtet auf dem Server `releases/`, den Symlink `current` und den Helfer
+für das Veröffentlichen **ohne Passwort** ein. Vorher bricht `publish` mit
+einem Hinweis ab.
 
-- `--lang de|en|both` (Standard `de`). `both` legt beide Dateien an, verbunden
-  über `translationKey`.
-- `--category`: eine `id` aus `src/content/categories.yaml` (Standard `tech`).
-  Neue Kategorie: dort einen Eintrag ergänzen, kein Code.
-- Ergebnis: `src/content/blog/de/mein-titel.md` mit `draft: true` und dem
-  heutigen Datum (Berliner Zeit). Der Befehl öffnet nichts und ändert nichts
-  anderes. Gibt es den Slug schon (in einer der beiden Sprachen), bricht er
-  ab, ohne zu schreiben; dann `--slug anderer-slug` angeben.
-
-Bearbeiten im eigenen Editor (`$VISUAL`/`$EDITOR`, sonst nano):
+## 1. Gold-Bug Studio
 
 ```sh
-npm run edit -- post mein-titel            # deutsche Fassung
-npm run edit -- post mein-titel --lang en
+npm run studio                 # öffnet den Browser
+npm run studio:desktop         # einmalig: Eintrag im Startmenü (Linux)
 ```
 
-Nach dem Schließen wird das Frontmatter gegen dasselbe Schema geprüft, das
-der Build benutzt. Ein Tippfehler im Feldnamen wird sofort gemeldet.
+Das Studio läuft nur auf `127.0.0.1` mit zufälligem Port; der Link mit dem
+Startschlüssel öffnet sich von selbst. Daneben läuft `astro dev` für die
+Vorschau (Entwürfe sichtbar).
 
-**Frontmatter:**
+- **Links:** Artikel, Projekte und die /now-Seite; „New“ legt einen Entwurf
+  an (`draft: true`, heutiges Datum in Berliner Zeit).
+- **Mitte:** der Markdown-Text mit Frontmatter. Speichern prüft gegen
+  dieselben Schemas wie der Build; bei einem Fehler bleibt die Datei
+  unverändert und die Meldung steht darunter. Projekte und /now bekommen
+  beim Speichern `updated: <heute>`.
+- **Bilder** (nur bei Artikeln): PNG, JPEG, WebP oder AVIF bis 5 MB, Alt-Text
+  ist Pflicht; das Studio fügt die Markdown-Zeile ein.
+- **Commit and publish:** „Commit“ committet nur `src/content/` und
+  `timestamps/` (mit dem Pre-Commit-Hook). „Dry run“ zeigt, was sich live
+  ändern würde, „Publish“ veröffentlicht (dieselben Schritte wie
+  `npm run publish`, Abschnitt 4, Ausgabe im Protokoll darunter). Nichts
+  wird nach GitHub gepusht.
+
+Wohin „Publish“ geht, steht in `private/studio.env`
+(`PUBLISH_SSH_TARGET=<ssh-target>`, git-ignoriert; `go-live.sh` legt die
+Datei an). Ohne diese Datei bleibt der Knopf aus.
+
+## 2. Im Terminal schreiben
+
+```sh
+npm run new:post -- --title "My title" --topic mathematics
+npm run new:project -- --title "My project" --repo timur-manjosov/<name>
+npm run edit -- post my-title
+npm run edit:now
+npm run edit -- about            # ebenso: contact, privacy
+```
+
+`--topic`: `mathematics`, `computer-science`, `cryptography` oder `opinions`
+(die vier Themen unter `/writing/<topic>/`). Nach dem Schließen des Editors
+wird das Frontmatter gegen dasselbe Schema geprüft, das der Build benutzt.
+
+**Frontmatter eines Artikels:**
 
 | Feld | Pflicht | Bedeutung |
 |---|---|---|
-| `title` | ja | Titel |
+| `title` | ja | Titel (höchstens 120 Zeichen) |
 | `description` | ja | 20–300 Zeichen, für Suchmaschinen am besten ≤ 160 |
-| `date` | ja | Erscheinungstag (siehe Abschnitt 3) |
-| `category` | ja | `id` aus `categories.yaml` |
-| `tags` | nein | `[tag-eins, tag-zwei]` |
-| `draft` | nein | `true`: nur in `npm run dev` sichtbar |
-| `translationKey` | nein | verbindet DE und EN mit verschiedenen Slugs |
+| `date` | ja | Erscheinungstag (Abschnitt 4, „Geplante Artikel“) |
+| `topic` | ja | eines der vier Themen |
 | `updated` | nein | setzen, wenn sich ein veröffentlichter Artikel inhaltlich ändert |
-| `status` | nein | `draft-review` erscheint in `npm run report:i18n` |
+| `draft` | nein | `true`: nur in der Vorschau sichtbar |
+| `toc` | nein | Inhaltsverzeichnis erzwingen oder abschalten |
 
 **Im Text:** Formeln mit `$…$` und `$$…$$` (werden beim Build zu MathML),
 Code in Blöcken mit Sprachangabe (` ```python `), Fußnoten mit `[^1]`.
-**Bilder** neben den Artikel legen, etwa
-`src/content/blog/de/mein-titel/abbildung.png`, und so einbinden:
-`![Was die Abbildung zeigt](./mein-titel/abbildung.png)`. Ohne Alt-Text,
-mit einer externen Adresse oder als `<img>`-HTML scheitert der Build mit
-Datei und Zeile. Das Bild wird beim Build verkleinert und als WebP
-ausgeliefert.
+**Bilder** neben den Artikel, etwa `src/content/blog/my-title/figure.png`,
+eingebunden mit `![What the figure shows](./my-title/figure.png)`. Ohne
+Alt-Text, mit einer externen Adresse oder als `<img>`-HTML scheitert der
+Build mit Datei und Zeile. Jede Zahl in einem Artikel kommt aus einem
+Skript in `tests/articles/` (`npm run check:articles:system`).
 
-**Nur eine Sprache ist kein Fehler.** Der Sprachumschalter führt dann zum
-Blog der anderen Sprache, und die andere Sprache listet den Artikel mit dem
-Hinweis „nur auf Deutsch/Englisch“.
-
-## 2. Vorschau
+## 3. Vorschau
 
 ```sh
-npm run dev          # http://localhost:4321/de/blog/ – Entwürfe und geplante Artikel sichtbar
+npm run dev          # http://localhost:4321/writing/ – Entwürfe und geplante Artikel sichtbar
 ```
 
-Speichern genügt, die Seite lädt neu. Für die echte Ansicht mit allen
-Prüfungen: `npm run check`.
-
-## 3. Veröffentlichen
+## 4. Veröffentlichen
 
 1. Im Frontmatter `draft: false` setzen.
-2. Committen (mit der noreply-Adresse, `docs/GO-LIVE.md` Schritt 3):
-   `git add -A && git commit -m "feat(blog): …"`.
+2. Committen (mit der noreply-Adresse; im Studio „Commit“).
 3. Erst ansehen, dann veröffentlichen:
 
 ```sh
-npm run publish -- --target <ssh-target> --dry-run
-npm run publish -- --target <ssh-target>
+npm run publish -- --dry-run
+npm run publish
 ```
+
+(Ohne `--target` gilt `PUBLISH_SSH_TARGET` aus der Umgebung; das Studio liest
+`private/studio.env`.)
 
 `publish` macht der Reihe nach:
 
-1. **Vorprüfung:** sauberer Git-Baum (sonst Abbruch; `--allow-dirty` geht
-   mit deutlicher Warnung), Branch aus `deploy/site-config.json`
-   (`publish.branches`, Standard `main`; sonst `--any-branch`), private Datei
-   vorhanden.
-2. **Bauen:** `deploy/build-release.sh` (frisches `npm ci`, `npm run check`
-   einschließlich `check:private`, Release-Build mit der privaten Datei,
-   GitHub-Daten für Projekte mit `repo:`). Dauert einige Minuten.
-3. **Änderungsübersicht** gegenüber der Version, die gerade live ist: neue,
-   geänderte und entfernte Seiten, Feeds und Sitemap, Anzahl der Assets,
-   **geplante Artikel mit Erscheinungsdatum**, Warnung, wenn `/now` geändert
-   wurde, `updated` aber nicht.
-4. **Bestätigung** (`--yes` überspringt sie), dann Hochladen nur der Inhalte
-   nach `~/deploy-staging/publish/<id>/` und ein Befehl mit `sudo`
-   (Passwortabfrage). Der Caddyfile bleibt unberührt.
+1. **Vorprüfung:** sauberer Git-Baum, Branch `main` (`publish.branches` in
+   `deploy/site-config.json`; sonst `--any-branch`), private Datei vorhanden.
+2. **Bauen:** `deploy/build-release.sh`: frisches `npm ci`, `npm run check`,
+   frische GitHub-Daten, OpenTimestamps für neue Artikel, Release-Build.
+   Dauert einige Minuten.
+3. **Änderungsübersicht** gegenüber der Live-Version: neue, geänderte und
+   entfernte Seiten, geplante Artikel mit Datum.
+4. **Bestätigung** (`--yes` überspringt sie), dann **ohne Passwort** über den
+   Helfer auf dem Server: Das Archiv geht per SSH an
+   `sudo -n /usr/local/sbin/goldbug-publish apply <id>`. Der Helfer prüft es
+   (nur Dateien und Ordner, Größen, Namen) und schaltet um wie bisher.
+   Fehlt der Helfer (oder mit `--with-password`), lädt `publish` nach
+   `~/deploy-staging/publish/<id>/` hoch und fragt einmal nach dem
+   sudo-Passwort.
 5. **Auf dem Server:** Entpacken nach `<web root>/releases/<id>/`,
-   Umschalten von `current` (atomar), Nachprüfung per HTTP: geänderte
-   Seiten und feste Seiten liefern 200, Sicherheitsheader und CSP sind
-   genau wie konfiguriert. Schlägt etwas fehl, wird **automatisch
-   zurückgeschaltet** und die neue Version gelöscht.
-
-Mit `--dry-run` wird gebaut und verglichen, aber nichts hochgeladen und auf
-dem Server nichts verändert (gelesen wird der Caddyfile und der Inhalt der
-Live-Version).
-
-**Statt `--target` jedes Mal:** `export PUBLISH_SSH_TARGET=<ssh-target>` in der
-eigenen Shell-Konfiguration. Das Ziel steht nie im Repository (es ist
-öffentlich).
+   atomares Umschalten von `current`, Nachprüfung per HTTP (feste Seiten
+   200, Sicherheitsheader und CSP genau wie konfiguriert, 404). Schlägt
+   etwas fehl, wird **automatisch zurückgeschaltet**.
 
 ### Geplante Artikel
 
-Ein Artikel, dessen `date` in der Zukunft liegt, ist im veröffentlichten
-Build **vollständig draußen** (Seite, Listen, Tags, Feeds, Sitemap, Suche,
-llms.txt). Er erscheint mit dem ersten `publish` **an oder nach** seinem
-Datum (Berliner Kalendertag). Es gibt keinen Zeitplaner auf dem Server:
-Ist das Datum erreicht, einfach `npm run publish` ausführen. Die
-Änderungsübersicht nennt die geplanten Artikel mit Datum.
+Ein Artikel mit `date` in der Zukunft ist im veröffentlichten Build
+**vollständig draußen** (Seite, Listen, Feeds, Sitemap, Ledger, llms.txt).
+Er erscheint mit dem ersten `publish` **an oder nach** seinem Datum
+(Berliner Kalendertag). Daten nie in die Vergangenheit setzen.
 
-Daten nie in die Vergangenheit setzen: ein rückdatierter Artikel behauptet,
-früher geschrieben worden zu sein.
+### Ledger und OpenTimestamps
 
-## 4. Prüfen und zurückrollen
-
-Nach `publish` im Browser: die neue Seite, `/de/feed.xml`, die Konsole ohne
-CSP-Fehler. Per Kommandozeile:
+Jeder veröffentlichte Artikel steht im Ledger (`/ledger.json`, die Liste
+auf `/writing/`): sein Text (der Markdown-Zwilling `index.md`) wird gehasht,
+die Hashes bilden eine Kette. `build-release.sh` stempelt neue Texte mit
+OpenTimestamps (`timestamps/<slug>/<hash>.md.ots`) und lädt bestätigte
+Beweise nach. Danach die Beweise committen:
 
 ```sh
-curl -sI https://timurmanjosov.com/de/blog/mein-titel/   # 200, strenge CSP
+npm run ots -- status            # was gestempelt und was bestätigt ist
+npm run ots -- upgrade           # ein paar Stunden später: Bitcoin-Bestätigung holen
+git add timestamps && git commit -m "chore(timestamps): proofs"
 ```
 
-Die ganze Seite auf einmal, nur lesend (alle URLs der Sitemap, Header und
-CSP, Feeds, `robots.txt`, `llms.txt`, `llms-full.txt`, `security.txt`,
-404, `hreflang`, canonical, JSON-LD; kein geplanter Artikel erreichbar):
+Prüfen kann es jeder ohne Code der Seite:
+`python3 tests/ledger/verify_ledger.py --base https://timurmanjosov.com`.
+Ein geänderter Artikel bekommt einen neuen Hash und einen neuen Stempel; der
+alte Beweis bleibt gültig für den alten Text.
+
+## 5. Prüfen und zurückrollen
 
 ```sh
-npm run verify:live                                  # https://timurmanjosov.com
-npm run verify:live -- --base https://example.org    # andere Adresse
+npm run verify:live                  # alle URLs der Sitemap, Header, CSP, Feeds, Ledger, GitHub-Daten
+npm run publish -- --rollback --dry-run
+npm run publish -- --rollback        # zurück zur vorigen Version, ohne Passwort
 ```
 
-Ausgabe getrennt nach FEHLER und WARNUNG, Exit-Code 0 nur ohne FEHLER. Der
-Content-Type der Markdown-Zwillinge (`.md`) ist nur eine WARNUNG: er hängt
-von Caddys MIME-Tabelle ab (DECISIONS R6-D12). Höchstens vier Abrufe
-gleichzeitig, rund 160 insgesamt.
+Wiederholtes `--rollback` geht weiter zurück. Der Helfer behält die letzten
+5 Versionen. Die alte Seite (`releases/legacy-…`) wird nie gelöscht.
 
-Zurück zur vorigen Version (wird per HTTP geprüft, sonst bleibt alles wie
-es ist):
+Den ganzen Livegang zurücknehmen (Seite, Caddyfile, Helfer, Timer):
+`docs/DEPLOY.md` §6.
+
+## 6. GitHub-Daten und „showcase“
+
+Die Tabelle unter `/work/` zeigt die öffentlichen Repositories mit dem
+Topic **`showcase`**. Auf dem Server holt ein Timer alle sechs Stunden die
+Commit-Zahlen (als Benutzer `goldbug`, ohne Token); bei jedem Fehler bleibt
+die letzte gute Datei online. Ein Repository aufnehmen oder entfernen:
 
 ```sh
-npm run publish -- --target <ssh-target> --rollback --dry-run   # zeigt nur, wohin
-npm run publish -- --target <ssh-target> --rollback
+gh repo edit timur-manjosov/<name> --add-topic showcase
+gh repo edit timur-manjosov/<name> --remove-topic showcase
 ```
 
-Wiederholtes `--rollback` geht weiter zurück. Auf dem Server bleiben die
-letzten 5 veröffentlichten Versionen (`publish.keep` in
-`deploy/site-config.json` oder `--keep <n>`, 2–50). Die alte Eleventy-Seite
-(`releases/legacy-…`) wird nie automatisch gelöscht.
+Ein neu markiertes Repository erscheint nach dem nächsten Timer-Lauf als
+Zeile (ohne eigene Projektseite); eine Projektseite mit Text entsteht mit
+`npm run new:project -- --repo timur-manjosov/<name>`. Wird ein Repository
+entfernt, dessen Projektseite live ist, behalten Server und Build die alten
+Daten, bis eine neue Version ohne diese Seite veröffentlicht ist.
 
-## 5. /now, Projekte, Über mich
-
-```sh
-npm run edit:now                 # /now, deutsch
-npm run edit:now -- --lang en
-npm run edit -- about            # Über mich (ebenso: uses, contact, privacy)
-npm run new:project -- --title "Mein Projekt" --lang both
-npm run edit -- project mein-projekt
-```
-
-Bei Seiten und Projekten setzt `edit` nach einer Änderung `updated` auf
-heute; ohne Änderung bleibt die Datei unverändert. Danach committen und
-`npm run publish`.
-
-**Projekte und GitHub:** Mit `repo: owner/name` im Frontmatter holt
-`publish` beim Release-Build die Sprachen des öffentlichen Repositorys und
-zeigt sie als Stack-Chips, wenn `stack` leer ist; der Link „Quellcode“
-entsteht aus `repo`, wenn `links.repo` fehlt. **Was im Frontmatter steht,
-hat Vorrang.** Ist GitHub nicht erreichbar oder das Limit erreicht, gilt der
-letzte Stand aus `.cache/github-meta.json` (24 Stunden), sonst fehlt das
-Feld; der Build scheitert nie daran. Besucher fragen GitHub nie an.
-
-Ein persönlicher Zusatz zu „Über mich“, der nicht ins öffentliche
-Repository soll, gehört nach `private/content/<lang>/about-extra.md`.
-
-## 6. Spickzettel
+## 7. Spickzettel
 
 | Was | Befehl |
 |---|---|
-| Neuer Artikel | `npm run new:post -- --title "…" [--lang de\|en\|both] [--category …]` |
-| Neues Projekt | `npm run new:project -- --title "…" [--lang …]` |
+| Schreib-App | `npm run studio` |
+| Neuer Artikel | `npm run new:post -- --title "…" --topic …` |
+| Neues Projekt | `npm run new:project -- --title "…" --repo timur-manjosov/…` |
 | Bearbeiten | `npm run edit -- post <slug>` · `project <slug>` · `about` · `npm run edit:now` |
 | Vorschau | `npm run dev` |
 | Alle Prüfungen | `npm run check` |
-| Rechnungen der Artikel | `npm run check:articles:system` |
-| Ansehen, was sich ändert | `npm run publish -- --target <ssh-target> --dry-run` |
-| Veröffentlichen | `npm run publish -- --target <ssh-target>` |
-| Zurück | `npm run publish -- --target <ssh-target> --rollback` |
-| Header, Redirects, Caching ändern | `deploy/site-config.json`, dann `./ship.sh <ssh-target>` (nicht `publish`) |
+| Ansehen, was sich ändert | `npm run publish -- --dry-run` |
+| Veröffentlichen | `npm run publish` |
+| Zurück | `npm run publish -- --rollback` |
+| Zeitstempel | `npm run ots -- status` · `upgrade` |
+| Header, Redirects, Caching ändern | `deploy/site-config.json`, dann `./ship.sh <ssh-target>` |
 
-## 7. Typische Fehlerbilder
+## 8. Typische Fehlerbilder
 
 | Meldung | Bedeutung, was tun |
 |---|---|
-| `the working tree has uncommitted changes` | Erst committen. |
-| `branch … is not in publish.branches` | Auf `main` wechseln (oder bewusst `--any-branch`). |
-| `the Caddy site block would change` | In `deploy/site-config.json` hat sich etwas an Headern, Redirects oder Caching geändert. Das geht nur über `./ship.sh` (`docs/DEPLOY.md`). |
-| `… is not a symlink: the first go-live goes through ./ship.sh` | Die erste Veröffentlichung ist noch nicht passiert. |
-| `Image policy … has no alt text` | Alt-Text in `![…](…)` ergänzen. |
-| `Unknown category` / Schemafehler beim Build | Feldname oder Kategorie im Frontmatter prüfen; `npm run edit` zeigt dasselbe sofort. |
-| `… check(s) failed; switching back` | Die neue Version lieferte auf dem Server einen Fehler; die alte ist wieder live. Meldung lesen, lokal `npm run check`, erneut versuchen. |
+| `the working tree has uncommitted changes` | Erst committen (im Studio „Commit“). |
+| `branch … is not in publish.branches` | Auf `main` wechseln. |
+| `the Caddy site block would change` | Header, Redirects oder Caching haben sich geändert: nur über `./ship.sh`. |
+| `… is not a symlink` | Der Livegang ist noch nicht passiert. |
+| `Image policy … has no alt text` | Alt-Text ergänzen. |
+| Schemafehler beim Speichern | Feldname oder `topic` prüfen; die Meldung nennt das Feld. |
+| `goldbug-publish: …` | Der Helfer hat das Archiv abgelehnt (Grund in der Zeile); live bleibt alles, wie es war. |
+| `… check(s) failed; switching back` | Die neue Version lieferte einen Fehler; die alte ist wieder live. |
 | `another publish is running` | Ein zweiter Lauf parallel; warten. |
-| Artikel fehlt nach `publish` | `draft: true`? Datum in der Zukunft? Die Übersicht listet geplante Artikel. |
+| Artikel fehlt nach `publish` | `draft: true`? Datum in der Zukunft? |
 
-## 8. Was man nie tut
+## 9. Was man nie tut
 
-- Dateien im Web-Root von Hand ändern oder löschen. Immer `publish` oder
-  `--rollback`.
+- Dateien im Web-Root von Hand ändern. Immer `publish` oder `--rollback`.
 - Den generierten Block im Caddyfile von Hand bearbeiten.
 - Werte aus `private/` in versionierte Dateien schreiben
   (`npm run check:private` fängt das ab).
 - Mit der privaten E-Mail-Adresse committen und pushen
   (`npm run check:prepush` vor jedem Push).
-- Artikel rückdatieren.
-- Bilder von fremden Servern einbinden.
-
-## 9. Prüfbefehle: Webroot-Rechte (Variante A oder B)
-
-In diesem Repository ist nicht belegt, wem der Webroot auf dem Server
-gehört. Belegt ist: Die erste Veröffentlichung (`apply-on-server.sh`) legt
-jede Version **als root** unter `<web root>/releases/` an. Die folgenden
-Befehle **lesen nur**:
-
-```sh
-# 1. Der Webroot, wie er im Caddyfile steht (Zeile "root * <web root>/current")
-ssh <ssh-target> grep -n 'root \*' /etc/caddy/Caddyfile
-
-# 2. Besitzer, Gruppe und Rechte (für <web root> den Pfad aus 1. ohne /current)
-ssh <ssh-target> stat -c '%U:%G %a %n' <web root> <web root>/releases <web root>/current
-ssh <ssh-target> readlink <web root>/current
-ssh <ssh-target> id -un
-
-# 3. Werkzeuge, die publish-on-server.sh braucht
-ssh <ssh-target> command -v curl tar sha256sum flock awk sed find
-```
-
-| Ergebnis | Variante |
-|---|---|
-| `<web root>` oder `releases` gehören `root` (Normalfall nach dem ersten Livegang) | **B** (Standard): `npm run publish -- --target <ssh-target>`, ein `sudo` pro Veröffentlichung |
-| `<web root>` und `releases` gehören deinem SSH-Benutzer und sind schreibbar (`7xx`) | **A** möglich: `--no-sudo`. Empfehlung trotzdem B: root-eigene Versionen kann ein kompromittierter SSH-Zugang nicht verändern. |
-| `current` ist ein Verzeichnis, kein Symlink, oder `releases` fehlt | Erster Livegang noch nicht erfolgt: `docs/GO-LIVE.md` |
-| ein Werkzeug fehlt | nachinstallieren, sonst bricht das Skript in der Vorprüfung ab |
-
-Auf dem Server sammeln sich hochgeladene Pakete unter
-`~/deploy-staging/publish/`; sie können nach einer erfolgreichen
-Veröffentlichung gelöscht werden (`publish` löscht dort nichts).
+- Artikel rückdatieren; Bilder von fremden Servern einbinden.

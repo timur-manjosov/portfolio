@@ -1,5 +1,91 @@
 # Verification
 
+# Revision 7, Gold-Bug (2026-12-11)
+
+New design, English only, GitHub data, ledger and OpenTimestamps, studio,
+go-live in one command (`docs/DECISIONS.md` R7). Measured on 2026-12-11,
+branch `redesign-gold-bug`, in a cloud container (Node 22.23, Python 3.13,
+Chromium 158 at `/usr/bin/chromium`, Lighthouse 13 via `npx`).
+"Measured" = a tool ran and printed the number; "looked at" = screenshots
+were viewed; "not verified" = no run.
+
+## R7 §1. The gate
+
+`npm run check`: 37 steps, all green. In this container the chain runs as
+root, and `check:publish` refuses root by design (`--local must not run as
+root`), so the chain stops there; the steps after it were run in the same
+order separately (green), and `check:publish` as a normal user on a copy of
+the tree: 50 cases green. Highlights (measured):
+
+| Check | Result |
+|---|---|
+| `check:legacy-urls` | 170 old URLs: 11 × 200, 159 × one 301 to a 200 |
+| `check:github-data` | Python and TypeScript validators reject the same 27 invalid cases |
+| `check:python` | ruff, ruff format, mypy --strict, 60 pytest cases |
+| `check:ledger` | independent verifier on the build, 9 tamper cases, OTS with an offline client, byte-identical second build |
+| `check:curve` | 2501 frames on the curve, chord, mirror, Vieta, inside the view |
+| `check:studio` (`--chromium`) | 76 cases |
+| `check:publish` (normal user) | 50 cases, including a symlink in the build (refused) |
+| `check:apply-stage` | 13 staged files agree across build, stage and apply; dry run on a stage from the real build; 6 broken stages refused; the revert log restores a scratch tree exactly |
+| `check:goldbug-publish` | 36 cases as root, 37 as a normal user; `visudo -cf` accepts the rule |
+| `check:go-live` | 13 cases against stubs |
+| `npm audit` | 0 advisories |
+
+`check:browser:system`: 42 axe runs (both palettes), 126 width checks
+(320–1280 px, no horizontal scroll), 21 pages without JS, theme, palette,
+work filter, live GitHub data (fresh, shrunk, hostile markup in a new
+repository, broken, not JSON), proof box (intact, tampered), 5 feeds, 15
+redirects, 15 motion checks, no animation frames off screen or in a hidden
+tab. Green.
+
+## R7 §2. Budgets (measured, local server with production headers)
+
+| Page | JS gzip | CSS gzip |
+|---|---|---|
+| `/` | 6.9 KB (budget 30) | 8.2 KB (budget 40) |
+| `/work/` | 5.3 KB | 8.2 KB |
+| `/writing/` | 2.9 KB | 8.2 KB |
+| an article | 3.6 KB | 8.2 KB |
+
+Lighthouse 13, mobile and desktop, `/`, `/work/`,
+`/writing/elliptic-curve-group-law/`: performance, accessibility, best
+practices and SEO 100 each, CLS 0. The first mobile runs of `/` and
+`/work/` aborted with Lighthouse's trace error `NO_NAVSTART` (score shown as
+0, no metric); two reruns each: 100, LCP 1.1–1.2 s (simulated throttling).
+
+## R7 §3. Hacker phase (new surfaces)
+
+- **Publish helper:** arguments, hostile `PATH`, 14 hostile archives
+  (symlink, hard link, FIFO, device, `..`, absolute, bare, space, newline,
+  non-ASCII, arrow names, empty, not gzip), size, entry and unpacked limits,
+  lock: all refused before anything runs (`check:goldbug-publish`).
+- **Release archive:** a symlink in `site.tar.gz` passed `apply-on-server.sh`
+  and `publish-on-server.sh` (names were checked, types not). Fixed;
+  tests in `check:apply-stage` and `check:publish` (R7-D12). Not reachable
+  from outside before the fix (the archive was built locally).
+- **Studio:** DNS rebinding (Host), cross-site writes (Origin, fetch
+  metadata, CSRF header), path traversal and symlinks, oversize bodies,
+  SVG and mislabelled images, invalid frontmatter: refused (`check:studio`).
+- **GitHub data in the browser:** markup in a repository description arrives
+  as text (browser suite); invalid data and data missing a built
+  repository are ignored.
+- **Refresh script:** foreign `Link: next` hosts, rate limits, malformed
+  answers, control characters, oversized strings: previous file kept
+  (pytest).
+- No finding with real exploit potential against the live site.
+
+## R7 §4. Not verified
+
+- The real run of `apply-on-server.sh` on the server (Caddy, systemd, sudo,
+  `sudo -n` with an archive on stdin): first run is the go-live.
+- A live run of `refresh_github.py` against api.github.com (sandbox proxy
+  refused it); tested with recorded answers of this repository only.
+- OpenTimestamps against the real calendars (refused by the sandbox); no
+  article is stamped yet.
+- `systemd-analyze security`: exposure 1.1, measured offline here, not on
+  the server.
+- The visual effect of the design (Timur's own judgement).
+
 # Revision 6 (2026-11-14)
 
 Design, visibility for search engines and AI systems, the Bitcoin article,

@@ -336,9 +336,24 @@ for (const scheme of ["light", "dark"]) {
   // Valid data that lacks a repository of the build (a showcase topic removed
   // by mistake) must be ignored as a whole.
   const shrunk = { ...fresh, repos: fresh.repos.slice(1) };
+  // A repository tagged after the build gets a new row; markup in its
+  // description must arrive as text.
+  const hostile = {
+    ...fresh,
+    repos: [
+      ...fresh.repos,
+      {
+        ...fresh.repos[0],
+        name: "tagged-later",
+        url: fresh.repos[0].url.replace(/[^/]+$/, "tagged-later"),
+        description: '<img src=x onerror="document.title=1"> & <b>bold</b>',
+      },
+    ],
+  };
   for (const [label, body, expectChange] of [
     ["fresh data", JSON.stringify(fresh), true],
     ["data without a built repository", JSON.stringify(shrunk), false],
+    ["markup in a new repository", JSON.stringify(hostile), "hostile"],
     ["broken data", '{"schema":1,"repos":[{"name":"<img src=x onerror=alert(1)>"}]}', false],
     ["not JSON", "<html>", false],
   ]) {
@@ -355,10 +370,23 @@ for (const scheme of ["light", "dark"]) {
     const shown = await p.evaluate(() =>
       document.querySelector("[data-metric='commits']")?.textContent?.trim(),
     );
-    const want = expectChange ? total.toLocaleString("en-GB") : shownBefore;
+    const hostileTotal = hostile.repos.reduce((sum, x) => sum + x.commits, 0);
+    const want =
+      expectChange === "hostile"
+        ? hostileTotal.toLocaleString("en-GB")
+        : expectChange
+          ? total.toLocaleString("en-GB")
+          : shownBefore;
     if (shown !== want) r.fail(`work [${label}]`, `commits metric "${shown}", expected "${want}"`);
-    if (await p.evaluate(() => document.querySelector("img[src='x']") !== null))
+    if (await p.evaluate(() => document.querySelector("img[src='x'], .projects__desc b") !== null))
       r.fail(`work [${label}]`, "markup from the data was rendered");
+    if (expectChange === "hostile") {
+      const desc = await p.evaluate(
+        () => document.querySelector("tr[data-repo='tagged-later'] .projects__desc")?.textContent,
+      );
+      if (desc !== hostile.repos.at(-1).description)
+        r.fail(`work [${label}]`, `new row missing or description altered: ${desc}`);
+    }
     await ctx.close();
   }
 }

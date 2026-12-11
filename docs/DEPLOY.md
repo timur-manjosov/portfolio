@@ -1,8 +1,9 @@
 # Deploying timurmanjosov.com
 
 How a new build gets from this repo onto the VPS, how to switch it live, how
-to check it and how to roll back. The short version for the first go-live is
-`docs/GO-LIVE.md`. This file has the details.
+to check it and how to undo it. The short version for the first Gold-Bug
+go-live is one command (`./go-live.sh <ssh-target>`, `docs/GO-LIVE.md`).
+This file has the details.
 
 This repository is public, so it contains no server paths, account names or
 host names. Where a command needs one, it is written as a placeholder:
@@ -10,44 +11,49 @@ host names. Where a command needs one, it is written as a placeholder:
 | Placeholder | Meaning | Where to find it |
 |---|---|---|
 | `<ssh-target>` | SSH alias or `user@host` of the VPS | your `~/.ssh/config` |
-| `<web root>` | directory that holds `current` and `releases/` | the `root * <web root>/current` line of the site block in the live Caddyfile; `apply-on-server.sh` prints it |
+| `<web root>` | directory that holds `current`, `releases/` and `data/` | the `root * <web root>/current` line of the site block in the live Caddyfile; `apply-on-server.sh` prints it |
 | `<id>` | release id, `YYYYMMDDTHHMMSSZ-<commit>` | `release/LATEST` |
 
-> **Status (2026-10-28, revision 4):** nothing has been staged on the server.
-> The real Caddyfile was read once in revision 2 (read-only), the generator
-> ran against it; revisions 3 and 4 changed neither the Caddy generator
-> nor the deploy scripts. The release pipeline was rehearsed again with the
-> test file (`--test-only`, refused for staging) and `--dry-run`
-> (`docs/VERIFICATION.md` R4 §4). The live site is still the old Eleventy
-> build. Push the source first (`docs/GO-LIVE.md` step 3), then deploy.
-> Revision 5 (2026-10-30) added `npm run publish` for later content updates
-> (§7); the go-live chain itself is unchanged except `build-release.sh
-> --github-meta`. Tested against a local web root only.
+> **Status (2026-12-11, revision 7, Gold-Bug):** nothing of revision 7 has
+> been staged on the server. The deploy scripts were tested locally only:
+> the helper against hostile archives (`check:goldbug-publish`), a stage
+> built from the real build with a dry run and broken stages
+> (`check:apply-stage`), the revert log on a scratch tree, `go-live.sh`
+> against stubs (`check:go-live`), `publish-on-server.sh` against a local web
+> root (`check:publish`). The real run of `apply-on-server.sh` (Caddy,
+> systemd, sudo) has **not** run anywhere yet; its first run is the go-live.
 
 ## 1. Overview
 
 ```
 laptop                                   VPS (Caddy on the host)
 ──────                                   ───────────────────────
-deploy/build-release.sh --private <f>
+./go-live.sh <ssh-target>
+  preflight, confirm, merge the PR,
+  main fast-forward
+deploy/build-release.sh
   npm ci, npm run check, release build,
+  fresh GitHub data, OpenTimestamps,
   tar + sha256
 deploy/stage.sh <ssh-target> ── ssh/scp ─▶ ~/deploy-staging/<id>/   (SSH user)
-  reads the live Caddyfile (read-only)     site.tar.gz, SHA256SUMS,
-  builds Caddyfile.proposed                Caddyfile.proposed, apply-on-server.sh …
-  caddy adapt on the server
+  reads the live Caddyfile (read-only)     site.tar.gz, SHA256SUMS, Caddyfile.proposed,
+  builds Caddyfile.proposed                apply-on-server.sh, the server parts …
                                          bash …/apply-on-server.sh --dry-run   (no sudo)
-                                         sudo bash …/apply-on-server.sh
-                                           → <web root>/releases/<id>/
-                                           → current -> releases/<id> (symlink)
+                                         sudo bash …/apply-on-server.sh        (y/N)
+                                           → <web root>/releases/<id>/, current -> releases/<id>
+                                           → <web root>/data/ (user goldbug), refresh timer
+                                           → /usr/local/sbin/goldbug-publish + sudoers rule
                                            → Caddyfile (+ backup), reload
-                                           → smoke tests, automatic rollback
+                                           → smoke tests; on failure: revert.sh
+npm run verify:live
 ```
 
-- Nothing is built on the server any more (no Node, no Docker for the site).
+- Nothing is built on the server (no Node, no Docker for the site). The
+  server needs Python 3.11 or newer for the refresh script (Debian 13: 3.13).
 - Caddy's `root` stays `<web root>/current`. Only the symlink target changes.
-- `./ship.sh <ssh-target> [--private <file>]` chains build → stage → (asks)
-  → dry run → apply.
+  Exactly one path, `/data/github.json`, comes from `<web root>/data/`.
+- `./ship.sh <ssh-target>` (build → stage → ask → dry run → apply) remains
+  for later changes of headers, redirects or caching.
 
 ## 2. Building a release
 
@@ -55,21 +61,28 @@ deploy/stage.sh <ssh-target> ── ssh/scp ─▶ ~/deploy-staging/<id>/   (SSH
 deploy/build-release.sh --private private/site.private.yaml
 ```
 
-1. Refuses a dirty working tree (the id must name a real commit).
-2. `npm ci` and the full `npm run check` (public mode, including the leak
-   check of the private file against all tracked files).
-3. `npm run build:release -- --private <file>`: needs `contact.email` and
+1. Refuses a dirty working tree (the id must name a real commit; new proofs
+   in `timestamps/` do not count).
+2. Fetches fresh GitHub data into `.cache/github.json`
+   (`server/refresh_github.py`, no token; it must still contain every
+   repository of `src/data/github-snapshot.json`). A failure never stops the
+   release: the build then uses the snapshot. `--no-github-refresh` skips it.
+3. `npm ci` and the full `npm run check`.
+4. Stamps every article text with OpenTimestamps and upgrades older proofs
+   (`tools/ots.mjs`; never blocking, `--no-ots` skips it, needs the `ots`
+   client).
+5. `npm run build:release -- --private <file>`: needs `contact.email` and
    `legal.controller`, refuses `example.invalid` test values and any
-   visible `TODO(` marker in the output, warns (does not fail) with the
-   number of pages still marked `draft-review`.
-4. Packs `dist/` into `release/<id>/site.tar.gz` together with the smoke
-   test tables (`redirects.tsv`, `expected-headers.tsv`,
-   `language-door.tsv`), `apply-on-server.sh` and `SHA256SUMS`.
+   visible `TODO(` marker.
+6. Packs `dist/` into `release/<id>/site.tar.gz` with the smoke test tables
+   (`redirects.tsv`, `expected-headers.tsv`, `data-path.tsv`), the server
+   parts (`apply-on-server.sh`, `publish-on-server.sh`, `goldbug-publish.sh`,
+   `goldbug-publish.sudoers.in`, `refresh_github.py`,
+   `goldbug-refresh.service.in`, `goldbug-refresh.timer`) and `SHA256SUMS`.
 
-`--test-only` rehearses the same pipeline with a test file (for example
-`private/site.private.test.yaml`). Such a release is marked `TEST-ONLY`,
-does not update `release/LATEST`, and is refused by `stage.sh` and by
-`apply-on-server.sh` (also with `--dry-run`, which reports it as a problem).
+`--test-only` rehearses the same pipeline with a test file. Such a release
+is marked `TEST-ONLY`, does not update `release/LATEST`, and is refused by
+`stage.sh`, `apply-on-server.sh` and `publish`.
 
 ## 3. Staging
 
@@ -85,8 +98,8 @@ Reads the live Caddyfile over SSH (read-only), runs
   `timurmanjosov.com, www.timurmanjosov.com` block, including the whole
   `aura.timurmanjosov.com` block, is unchanged byte for byte. Otherwise it
   aborts.
-- the security header comparison (`note: … (stricter)`; it aborts on
-  anything weaker or on a missing directive of the old block),
+- the security header comparison (it aborts on anything weaker or on a
+  missing directive of the old block),
 - `caddy adapt: OK` (syntax check on the server, no sudo).
 
 Review the Caddyfile change before applying it:
@@ -95,7 +108,9 @@ Review the Caddyfile change before applying it:
 less release/<id>/Caddyfile.diff
 ```
 
-The generated block also contains the language rule for `/` (§9).
+The revision 7 block drops the language rule for `/` and adds the
+`/data/github.json` handle (same security headers, `Cache-Control: public,
+max-age=300`).
 
 ## 4. Dry run, then going live
 
@@ -107,160 +122,197 @@ bash ~/deploy-staging/<id>/apply-on-server.sh --dry-run
 ```
 
 `--dry-run` is evaluated before anything else, needs no sudo and only uses
-reading commands (`sha256sum -c`, `tar -t`, `cmp`, `stat`,
-`systemctl is-active`, `caddy adapt` to `/dev/null`). It prints every step a
-real run would take and exits 0 only if all preconditions hold.
-
-Since revision 6 the script sets its own `PATH`
-(`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`) as its
-first statement. Before, a dry run as a normal user over SSH stopped with
-`missing tool: runuser`, because `/usr/sbin` is not in that session's PATH
-(with sudo it was never a problem). `npm run check:apply-path` runs the dry
-run with a PATH that contains no system directory and checks that every
-installed tool is found. Then:
+reading commands. It checks the checksums of all 13 staged files, the build
+(required pages, plain relative paths, only files and directories: a link
+in the archive is refused), the web root and data directory from the
+proposal, Python ≥ 3.11, `visudo`, the unit files (`systemd-analyze
+verify`), and prints every step of a real run. Then:
 
 ```sh
 sudo bash ~/deploy-staging/<id>/apply-on-server.sh
 ```
 
+Options: `--yes` (no y/N question), `--without-passwordless-publish` (no
+helper, no sudoers rule; removes earlier copies).
+
 The real run:
-1. verifies all checksums and refuses if the live Caddyfile changed since
-   staging (then run `deploy/stage.sh` again),
+1. repeats the checks, asks y/N,
 2. records Aura's status and security headers,
 3. unpacks to `<web root>/releases/<id>/` (root-owned, read-only),
-4. backs up the Caddyfile next to it (`backups/Caddyfile.<timestamp>` in
-   Caddy's config directory) and validates the new one with
-   `caddy validate` as the `caddy` user,
-5. flips `current` atomically, installs the Caddyfile, `systemctl reload
-   caddy` (never restart or stop),
-6. runs the smoke tests (§5),
-7. rolls everything back automatically on any failure and exits non-zero.
-
-On the very first run, `current` points to the old Eleventy build slot,
-which becomes the rollback target. If `current` were a real directory, the
-script moves it to `releases/legacy-<timestamp>` first and logs that.
+4. backs up the Caddyfile (`backups/Caddyfile.<timestamp>` in Caddy's config
+   directory) and validates the new one as the `caddy` user,
+5. installs the server parts, each with a backup in
+   `/var/backups/goldbug/<id>/` (§9):
+   system user `goldbug`; `<web root>/data/` (owner `goldbug`, seeded with the
+   release's `data/github.json` if empty); `/usr/local/lib/goldbug/`
+   (`refresh_github.py`, `publish-on-server.sh`, `expected-headers.tsv`);
+   `goldbug-refresh.service` + `.timer`; `/usr/local/sbin/goldbug-publish`;
+   `/etc/sudoers.d/goldbug-publish` (checked with `visudo -cf` before and
+   `visudo -c` after),
+6. flips `current` atomically, installs the Caddyfile, `systemctl reload
+   caddy` (never restart), enables the timer and runs the refresh once (a
+   failed first refresh only warns: the seeded data stays),
+7. runs the smoke tests (§5),
+8. on any failure from step 3 on runs `/var/backups/goldbug/<id>/revert.sh`
+   (§6) and exits non-zero.
 
 ## 5. Checks after going live
 
-The script already checks these. Repeat them by hand if in doubt:
+The script checks these itself; `npm run verify:live` (laptop) checks every
+URL of the sitemap afterwards. By hand, if in doubt:
 
 ```sh
-curl -sI -H 'Accept-Language: de-DE,de;q=0.9' https://timurmanjosov.com/   # 302 → /de/, Vary, no-store
-curl -sI -H 'Accept-Language: en-US,en;q=0.9' https://timurmanjosov.com/   # 302 → /en/
-curl -sI https://timurmanjosov.com/                    # 302 → /en/ (no header)
-curl -sI https://timurmanjosov.com/de/                 # 200, never a redirect
-curl -s  https://timurmanjosov.com/de/ | grep -o '<html lang="de"'
-curl -sI https://timurmanjosov.com/en/blog/            # 200
-curl -s  https://timurmanjosov.com/en/feed.xml | head -c 200
-curl -sI https://timurmanjosov.com/de/gibt-es-nicht/   # 404, German page
-curl -sI https://timurmanjosov.com/lab/                # 301 → /en/projects/
-curl -sI https://www.timurmanjosov.com/en/about/       # 308 → apex
-curl -sI https://aura.timurmanjosov.com/               # same status + headers as before
+curl -sI https://timurmanjosov.com/                           # 200, no language redirect
+curl -sI https://timurmanjosov.com/work/                      # 200
+curl -s  https://timurmanjosov.com/data/github.json | head -c 200
+curl -sI https://timurmanjosov.com/data/github.json | grep -i cache-control   # public, max-age=300
+curl -sI https://timurmanjosov.com/de/                        # 301 → /
+curl -sI https://timurmanjosov.com/blog/                      # 301 → /writing/
+curl -sI https://timurmanjosov.com/does-not-exist/            # 404 "Ciphertext not found."
+curl -sI https://www.timurmanjosov.com/about/                 # 308 → apex
+curl -sI https://aura.timurmanjosov.com/                      # same status + headers as before
+systemctl list-timers goldbug-refresh.timer
+journalctl -u goldbug-refresh.service -n 20
 ```
 
-What the script tests automatically: the whole `Accept-Language` table
-(§9), `/de/` and `/en/` without redirect, both blog indexes,
-`/en/projects/`, both feeds, sitemap, robots.txt, llms.txt, three kinds of
-404 (status and language), www → apex, every redirect of the table
-(status, target, target answers 200), the exact security headers on a page
-and on a 404, caching of `/_astro/*` and HTML, and Aura's status and
-security headers unchanged.
+What the script tests automatically: `/`, `/work/`, `/writing/`, `/about/`,
+`/contact/`, the feed, sitemap, robots.txt, llms.txt, `/ledger.json`,
+`/data/github.json` (schema 1, `Cache-Control`, served from the data
+directory), `/` with German and English `Accept-Language` (200 both), the
+404 page, www → apex, every redirect of the table (status, target, target
+answers 200), the exact security headers on a page, a 404 and the GitHub
+data, caching of `/_astro/*` and HTML, the timer, the sudo rule, the
+helper's refusal of bad arguments, and Aura's status and headers unchanged.
 
-In a browser: dark/light toggle, language switch, search, a project page.
+## 6. Revert a go-live
 
-## 6. Rollback
+**Automatic:** any failure in `apply-on-server.sh` from the unpacking on
+runs the revert script and exits non-zero. The unpacked release stays in
+`releases/<id>/` for inspection.
 
-**Automatic:** any failure in `apply-on-server.sh` after the switch restores
-symlink and Caddyfile and reloads.
+**Later, by hand — one command:**
 
-**Manual**, e.g. a problem noticed hours later (paths: see the
-placeholder table; the apply script printed both the web root and the
-backup file name):
+```sh
+ssh -t <ssh-target> sudo bash /var/backups/goldbug/<id>/revert.sh
+```
+
+`go-live.sh` and `apply-on-server.sh` print it with the real id. The script
+is written while the changes happen (an undo log, in reverse order): it
+switches `current` back to the release that was live before, restores the
+Caddyfile backup, disables the timer if it was new, restores every replaced
+file from `/var/backups/goldbug/<id>/files/` and removes every new one
+(helper, sudoers rule, units, `/usr/local/lib/goldbug/`, the data directory
+and the user `goldbug` if they were new), then `systemctl daemon-reload` and
+`systemctl reload caddy`. It keeps going after a failed step and lists the
+failures. `check:apply-stage` runs this mechanism against a scratch tree
+(replaced, created and removed files come back exactly).
+
+After a revert the old site is live with the old Caddyfile; the old
+Eleventy build expects exactly that Caddyfile (its inline script hash).
+
+**Only the content back** (keep the server parts): `npm run publish --
+--rollback`, or by hand:
 
 ```sh
 cd <web root>
-ls -1 releases/                     # pick the previous id (or the old build slot)
-readlink current                    # what is live now
-
-# 1. content back (atomic)
-sudo ln -sfn releases/<previous-id> current.next
-sudo mv -T current.next current
-
-# 2. Caddyfile back (only needed if the Caddy config changed)
-sudo cp -p <backup file printed by apply-on-server.sh> /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-
-# 3. check
-curl -sI https://timurmanjosov.com/en/ | head -n 5
-curl -sI https://aura.timurmanjosov.com/ | head -n 1
+ls -1 releases/ && readlink current
+sudo ln -sfn releases/<previous-id> current.next && sudo mv -T current.next current
 ```
-
-The old Eleventy build expects the **old** Caddyfile (its inline script
-hash). When rolling back to it, restore the Caddyfile backup too.
-Otherwise the theme script is CSP-blocked (only a flash of the wrong theme,
-no outage).
 
 ## 7. Later releases and housekeeping
 
-**Content updates** (posts, /now, projects, About): `npm run publish`
-(`docs/PUBLISHING.md`). It builds with `build-release.sh`, uploads only the
-archive to `~/deploy-staging/publish/<id>/`, and `deploy/publish-on-server.sh`
-(one `sudo`) unpacks it into `releases/<id>/`, switches `current`, checks
-over HTTP and switches back on failure. It never writes the Caddyfile and
-never reloads Caddy, and refuses if the Caddy block would change. It keeps
-the newest 5 published releases (`releases/HISTORY`) and never deletes
-`releases/legacy-*`. `npm run publish -- --rollback` goes back one.
-
-**Changes to headers, redirects or caching** still go through:
+**Content updates** (posts, /about, projects): `npm run studio` → Publish,
+or `npm run publish` (`docs/PUBLISHING.md`). After the go-live both use the
+helper without a password:
 
 ```sh
-./ship.sh <ssh-target>    # build-release + stage + "Go live now? [y/N]" + dry run + apply
+ssh <ssh-target> sudo -n /usr/local/sbin/goldbug-publish apply <id> < site.tar.gz
+ssh <ssh-target> sudo -n /usr/local/sbin/goldbug-publish rollback
 ```
 
-If the Caddy block did not change, `apply-on-server.sh` notices it
-(byte-equal) and only flips the symlink and reloads. A release put live
-this way counts as the newest one for `publish --rollback`.
+The helper checks the archive (§9) and runs its own root-owned copy of
+`publish-on-server.sh`, which unpacks to `releases/<id>/`, switches
+`current`, checks the fixed URLs, the headers and a 404 over HTTP and
+switches back on failure. It never writes the Caddyfile and never reloads
+Caddy; `publish` refuses if the Caddy block would change. It keeps the
+newest 5 releases (`releases/HISTORY`) and never deletes
+`releases/legacy-*`. Without the helper (`--with-password`, or a server
+without it) `publish` uploads to `~/deploy-staging/publish/<id>/` and runs
+`publish-on-server.sh` with `sudo` as before.
 
-Clean up old releases from time to time (keep the last few):
+**Changes to headers, redirects or caching** still go through
+`./ship.sh <ssh-target>`. If the Caddy block did not change,
+`apply-on-server.sh` notices it (byte-equal) and leaves the Caddyfile alone.
+A second run also reinstalls the server parts from the new release (each
+with its own backup and revert script).
+
+Clean up old releases and backups from time to time:
 ```sh
-ls -1dt <web root>/releases/* | tail -n +6   # review first
+ls -1dt <web root>/releases/* | tail -n +6     # review first
+ls -1d /var/backups/goldbug/*                  # revert scripts of older go-lives
 ```
 and `~/deploy-staging/` (plain user files).
-
-Once you no longer want to roll back to the Eleventy site, its two build
-slots, the bootstrap snapshot, the old server-side `deploy.sh` and the git
-checkout in the web root are unused and can be removed. Keep `releases/`
-and `current`.
 
 ## 8. Changing headers, redirects, caching
 
 Never edit the site block in the live Caddyfile by hand: the next
 `stage.sh` would replace it.
 
-1. Edit `deploy/site-config.json` (headers, redirect table, language rule)
-   or `tools/caddy-site-block.mjs` (structure, caching, 404 handling).
+1. Edit `deploy/site-config.json` (headers, redirect table, GitHub data path
+   and its cache) or `tools/caddy-site-block.mjs` (structure, caching, 404).
 2. `npm run caddy:example` → review `deploy/Caddyfile.example`, commit.
 3. `npm run check`. `tools/serve.mjs` and `tools/check-http.mjs` use the
-   same JSON, so redirects, headers and the language rule are tested
-   locally.
-4. Ship as in §7.
+   same JSON, so redirects and headers are tested locally.
+4. `./ship.sh <ssh-target>`.
 
 The generator refuses a proposal where a header got weaker, a CSP directive
 disappeared or a directive of the old block is missing. If you **want**
 that (e.g. to add access logging), change the generator, not the live file,
 and update the privacy policy in the same commit.
 
-## 9. Language rule on `/`
+## 9. Server parts and residual risk
 
-`/` answers **302** to `/de/` when the **first** entry of `Accept-Language`
-is German (`de`, `de-DE`, `de-AT`, `de-CH`, any case), otherwise to `/en/`,
-with `Vary: Accept-Language` and `Cache-Control: no-store`. Nothing else
-redirects by language. The rule and its test table live in
-`deploy/site-config.json` (`languageDoor`); the default for a missing or
-unknown header is the `default` value there (`/en/`, `docs/DECISIONS.md`
-R2-D2). Its `$comment` shows the three values to change for a German
-default. `/index.html` and `/lang-redirect.js` are the static fallback for
-servers without the rule (local preview).
+**GitHub data.** `goldbug-refresh.timer` starts `goldbug-refresh.service`
+every six hours (at :17, up to 10 minutes later, missed runs after boot). It
+runs `/usr/bin/python3 -I /usr/local/lib/goldbug/refresh_github.py --output
+<web root>/data/github.json --require-from <web root>/current/data/github.json`
+as `goldbug`: public API, no token (60 requests/hour; one run needs 1 + one
+per showcase repository). Any error, a rate limit or a missing repository
+keeps the previous file. Hardening: `ProtectSystem=strict` with the data
+directory as the only writable path, `NoNewPrivileges`, no capabilities,
+private `/tmp`, devices and users, `@system-service` system calls only,
+`MemoryDenyWriteExecute`, IPv4/IPv6/Unix sockets only, 256 MB, 300 s.
+`systemd-analyze security` (offline, on this unit): exposure 1.1 "OK"
+(measured locally, not on the server). Showcase repositories are the
+public ones with the topic `showcase` (`docs/PUBLISHING.md`).
+
+**Passwordless publish (R7 §9.2).** The web root is **not** given to the SSH
+user. Instead `/etc/sudoers.d/goldbug-publish` allows exactly
+
+```
+<ssh user> ALL=(root) NOPASSWD: /usr/local/sbin/goldbug-publish apply *, /usr/local/sbin/goldbug-publish rollback
+```
+
+and the helper trusts nothing it is given: fixed `PATH`, `umask 077`, only
+`apply <id>` (id `^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,40}$`) and `rollback`; the
+archive comes on stdin into a root-only directory, at most 200 MB packed,
+1 GB unpacked and 20,000 entries, only regular files and directories under
+plain relative names (no links, devices, `..`, absolute paths, spaces or
+non-ASCII), listed with a time limit; it uses its own root-owned copies of
+`publish-on-server.sh` and the expected headers, reads the web root from the
+Caddyfile and never writes it; one run at a time (`flock`).
+
+**Residual risk** (named, accepted): whoever holds the SSH user's key can put
+any static content live without a password and can roll back to an older
+release. That is what staging already allowed with the password one step
+later. They cannot write outside `<web root>/releases/`, change the
+Caddyfile or the headers (so not the CSP), or run code as root through the
+helper. Further: up to 5 × 1 GB of disk; the `goldbug` user could, if the
+refresh script were compromised, put a symlink into the data directory, and
+Caddy (user `caddy`) would follow it for `/data/github.json`, i.e. expose
+one file Caddy can read. Opt out of the helper with
+`--without-passwordless-publish`, or later:
+`sudo rm /etc/sudoers.d/goldbug-publish /usr/local/sbin/goldbug-publish`.
 
 ## 10. PGP key via WKD (optional)
 
@@ -273,15 +325,18 @@ touch public/.well-known/openpgpkey/policy
 ```
 The Caddy block already sends `Access-Control-Allow-Origin: *` for
 `/.well-known/openpgpkey/*`. Test with `gpg --locate-keys --auto-key-locate
-clear,wkd <address>`. For an address at another domain, the key file and
-fingerprint from the private file (`contact.pgp`) are enough.
+clear,wkd <address>`.
 
 ## 11. Security notes
 
 - `apply-on-server.sh` runs as root. Read every new version before running
   it, especially when it was not written by you. Run `--dry-run` first.
 - Releases are root-owned and read-only, so the SSH user cannot modify
-  what is served. The staging copy is verified by checksum right before use.
+  what is served except through the helper (§9). The staging copy is
+  verified by checksum right before use.
 - `release/`, `private/`, `deploy/Caddyfile.proposed` and
   `deploy/Caddyfile.current` are git-ignored: they contain private data or
   other sites' configuration.
+- Aura (`aura.timurmanjosov.com`) has its own block and containers: the
+  scripts never touch them, the generator proves the rest of the Caddyfile
+  stays byte-identical, and the smoke tests compare Aura before and after.

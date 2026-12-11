@@ -1633,3 +1633,231 @@ all four Lighthouse categories, and body text already reaches 16:1.
 - **Alternatives:** an allowlist of commits or files (would hide a real
   secret added later to the same file); renaming the field (the old
   commits would still be flagged).
+
+# Revision 7: Gold-Bug (2026-12)
+
+Timur's decision of 2026-12-10 replaces four earlier rules: the calm site
+without animation loops (R2–R6), the violet/teal palette and the frozen
+dark palette (`check:dark-tokens`, R4), the bilingual site and the language
+door on `/` (R1-D2, R2-D2). Everything else stays: strict CSP, no third
+party at runtime, no cookies, no tracking, every page readable without
+JavaScript, facts only, private data only in `private/`, no server details
+in tracked files, Aura untouched.
+
+## R7-D1. English only, new URL scheme, every old URL kept
+
+**Decision:** one language; `/work/`, `/work/<slug>/`, `/writing/`,
+`/writing/<topic>/` (four topics: mathematics, computer science,
+cryptography, opinions), `/writing/<slug>/`, `/about/` (about, uses and now
+in one page), `/contact/`, `/privacy/`. The German-only posts were
+translated; `check:translations` proves that every number, formula, code
+line and link of the originals survived. `/` answers 200 for every
+`Accept-Language`.
+
+**Old URLs:** the 141 URLs of `tests/fixtures/legacy-urls.txt` (recorded
+from the build of `main` before the relaunch) and the 34 redirect sources
+of the old table (`legacy-redirects.txt`), 170 distinct URLs, each answer
+200 or exactly one 301 to a page that answers 200 (`check:legacy-urls`,
+measured: 11 × 200, 159 × one 301). No chains, no 302.
+
+**Alternative:** keep German as a second language. Rejected by Timur; two
+languages doubled every text and every check without readers asking for it.
+
+## R7-D2. Design system "vault" and "paper"
+
+**Decision:** one token set, two palettes: vault (dark, deep blue-black
+with gold) and paper (light, warm paper with dark gold). STIX Two Text for
+running text, Inter for interface and headings, JetBrains Mono for
+numbers, hashes and code, STIX Two Math for formulas, all self-hosted.
+Tabular numbers everywhere a number is compared. Every colour pair is in
+`check-contrast.mjs` (WCAG AA both palettes); axe runs in both themes.
+
+**Measured (local, `npm run serve`):** home 6.9 KB JS and 8.2 KB CSS gzip
+(budgets 30 and 40 KB); Lighthouse 13 mobile and desktop on `/`, `/work/`
+and an article: 100 in all four categories, CLS 0 (the first mobile runs of
+`/` and `/work/` aborted with Lighthouse's own trace error `NO_NAVSTART`;
+two reruns each gave 100).
+
+## R7-D3. Motion with a reason
+
+**Decision:** hero decrypt of the headline (once per session, < 1.4 s,
+letter widths fixed: no layout shift), the elliptic-curve animation of the
+group law (P moves, chord, −R, mirror and R follow; `requestAnimationFrame`
+only while the figure is on screen and the tab visible), chart draw-in and
+reveal. Under `prefers-reduced-motion` nothing moves and nothing is hidden;
+without JS the still image is the first frame (`check:curve`: 2501 frames on
+the curve, chord, mirror, Vieta; the SSR image equals `svgFrame(0)`).
+Animations change SVG attributes only (CSP).
+
+**Why not the old "no loops" rule:** the curve explains the group law that
+the first article is about; it costs nothing while not visible (the
+browser suite counts animation frames while the figure is off screen and
+in a hidden tab: zero).
+
+## R7-D4. Command palette instead of the search page
+
+**Decision:** Ctrl/⌘ K or the header button opens a native `<dialog>` over
+`/search-index.json` (same origin, fetched on first use, results with
+`textContent` only). The old `/search/` redirects to `/writing/`. Pagefind
+stays excluded (`wasm-unsafe-eval`).
+
+## R7-D5. GitHub data: built numbers first, fresh numbers when valid
+
+**Decision:** the repositories shown are the public ones of
+`timur-manjosov` with the topic `showcase`. `server/refresh_github.py`
+(standard library only, ruff and mypy --strict clean) writes schema 1
+(`generated_at`, `window_weeks: 26`, per repository: commits, weekly
+counts, last commit, language, description, URL). It runs in
+`build-release.sh` before every release (failures never stop the release;
+the snapshot `src/data/github-snapshot.json` is used instead) and on the
+server every six hours (R7-D9). The page is built with the numbers; the
+browser fetches `/data/github.json` from the site and replaces them only if
+the data validates and still contains every repository of the build.
+
+**Validation in two languages, one set of cases:** Python `validate` and
+TypeScript `parseGithubData` must both reject the 27 cases of
+`server/tests/fixtures/invalid.json` (`check:github-data`, pytest); both
+reject impossible dates (30 February, 24:00).
+
+**`--require-from`:** the refresh must keep every repository of a reference
+file (on the server: the live release's data; in the build: the snapshot).
+A removed or missing `showcase` topic then keeps the previous file instead
+of emptying the table.
+
+**Tested with recorded answers:** the session could reach only the
+portfolio repository; its real API answers (pagination with the real
+`Link` headers, e-mails redacted) are the fixtures of 60 pytest cases. A
+live run against `api.github.com` was blocked by the sandbox (403 from its
+proxy): **not tested live**.
+
+## R7-D6. Ledger: a hash chain over the article texts
+
+**Decision:** for every published article in (date, slug) order:
+`d_i = SHA-256(bytes of the Markdown twin)`, `h_i = SHA-256(h_{i-1} ‖ d_i)`,
+`h_{-1}` = 32 zero bytes. `/ledger.json` lists them; `/writing/` shows the
+short hashes; each article has a proof box that recomputes `d` and `h` in
+the browser (`crypto.subtle`, hidden without JS). The ledger does not
+depend on private data (measured: identical in public and release builds).
+
+**Independent verifier:** `tests/ledger/verify_ledger.py` shares no code
+with the site; `check:ledger` runs it and nine tamper cases (changed twin,
+order, `prev`, head, proof file) that must all fail.
+
+**Why the twin and not the HTML:** the twin is the text; the HTML changes
+with every design change, which would make every proof obsolete.
+
+## R7-D7. OpenTimestamps: stamp at release, never block
+
+**Decision:** `build-release.sh` stamps every article text not stamped yet
+and upgrades pending proofs (`tools/ots.mjs`, needs the `ots` client;
+`--no-ots` skips it). Proofs live in `timestamps/<slug>/<d16>.md.ots` and
+are served next to the article. "Confirmed" means the proof contains a
+Bitcoin attestation (tag `0588960d73d71901`), read from the bytes, not from
+the client's text output. Errors only warn.
+
+**Not done in this run:** the OTS calendars were blocked by the sandbox
+(403), so none of the five articles is stamped yet; `go-live.sh` stamps
+them through `build-release.sh`.
+
+## R7-D8. Gold-Bug Studio: a local app, not an admin
+
+**Decision:** `npm run studio` starts a Node `http` server on 127.0.0.1
+(random port) and `astro dev` for the preview. It edits posts, projects
+and /now, creates drafts, adds images, commits `src/content` and
+`timestamps`, and runs `publish` (dry run or real). Nothing listens on a
+public interface; nothing is added to the server.
+
+**Security model:** start token in the URL → `HttpOnly; SameSite=Strict`
+cookie per port, plus a CSRF token in a header; exact `Host` (DNS
+rebinding), `Origin` and fetch metadata on every write; fixed collections,
+`[a-z0-9-]` slugs, paths resolved inside `src/content/` without symlinks;
+1 MB per text, 5 MB per image, images by magic bytes (PNG, JPEG, WebP,
+AVIF; never SVG) with alt text and no overwrite; child processes with
+argument lists; the SSH target only from `private/studio.env`; every save
+validated with the Astro schemas (an invalid file is never written); the
+commit runs the pre-commit hooks (no `--no-verify`). `check:studio`: 73
+cases (76 with Chromium).
+
+**Residual risk:** a process of the same user on the same machine can read
+the start URL from the process list or the cookie from the browser
+profile; it could equally edit the files directly. Out of scope.
+
+## R7-D9. Server parts: one unprivileged timer
+
+**Decision:** `apply-on-server.sh` creates the system user `goldbug`
+(no login, no home) and `<web root>/data/` (owner `goldbug`), installs
+`refresh_github.py` to `/usr/local/lib/goldbug/` and
+`goldbug-refresh.service` + `.timer` (every six hours at :17 plus up to
+10 minutes, `Persistent`). The service may write only the data directory
+(`ProtectSystem=strict`, `ReadWritePaths`), has no capabilities, private
+`/tmp`, devices and users, `@system-service` system calls, IPv4/IPv6/Unix
+sockets, 256 MB. `systemd-analyze security` (offline, locally): exposure
+1.1. Caddy serves exactly `/data/github.json` from that directory with the
+same security headers and `Cache-Control: public, max-age=300`.
+
+## R7-D10. Passwordless publish through a root-owned helper
+
+**Decision:** not `chown` of the web root to the SSH user (it could then
+change every release in place), but `/usr/local/sbin/goldbug-publish` with
+two commands and a sudoers rule for exactly those (`docs/DEPLOY.md` §9).
+The helper takes the archive on stdin into a root-only directory, refuses
+anything but regular files and directories under plain relative names,
+limits size, entries and unpacked bytes, and runs its own root-owned copy
+of `publish-on-server.sh`. `npm run publish` and the studio use it when
+`sudo -n -l` says it is allowed; otherwise the old path with a password.
+`check:goldbug-publish`: 36 cases (hostile archives, arguments, `PATH`,
+limits, lock, the real build), `visudo -cf` on the rule.
+
+**Residual risk:** the SSH key can put any static content live without a
+password (before: the same with the password one step later). It cannot
+change the Caddyfile, the headers or anything outside `releases/`.
+`--without-passwordless-publish` opts out.
+
+**Trade-off:** the helper checks the fixed URLs only, not the list of
+changed URLs that `publish` computes (stdin carries one archive).
+
+## R7-D11. Go-live in one command, revert in one command
+
+**Decision:** `./go-live.sh <ssh-target>`: preflight, one question, merge
+the pull request (merge commit), `main` fast-forward, build, stage, dry
+run, `apply-on-server.sh` with the one sudo password, `verify:live`, the
+revert command. Rerunnable; never pushes or tags. `apply-on-server.sh`
+records every change in an undo log before making it; the log becomes
+`/var/backups/goldbug/<id>/revert.sh`, which the automatic rollback runs as
+well, so the manual revert is the tested path. `check:go-live` (13 cases
+with stubs), `check:apply-stage` (stage from the real build, six broken
+stages, the undo log on a scratch tree).
+
+**Not tested:** the real run of `apply-on-server.sh` (needs Caddy, systemd,
+sudo); its first run is the go-live.
+
+## R7-D12. Archives with links are refused everywhere
+
+**Finding (this revision, by `check:apply-stage`):** `apply-on-server.sh`
+and `publish-on-server.sh` checked the names in `site.tar.gz` but not the
+entry types. A symlink in the build would have been unpacked as root, and
+Caddy's `file_server` follows links. The archive is built locally from a
+checked tree, so this was not reachable from outside, but with the
+passwordless helper the archive comes from the SSH user. Both scripts and
+the helper now refuse every entry that is not a regular file or a
+directory; `check:publish` and `check:apply-stage` hold them to it.
+
+## R7-D13. Checks removed or replaced
+
+None weakened a security property:
+- `check:dark-tokens` (frozen dark palette): the palette changed by
+  decision (above); contrast is still checked for every pair.
+- the i18n report and the per-language checks: one language; replaced by
+  `check:translations` (the translated posts kept every number).
+- `github-meta` (stack chips from GitHub at build time, `GITHUB_META=1`):
+  replaced by the GitHub data of R7-D5.
+- `languageDoor` tests: no language door.
+New: `check:legacy-urls`, `check:github-data`, `check:python`,
+`check:ledger`, `check:curve`, `check:studio`, `check:apply-stage`,
+`check:goldbug-publish`, `check:go-live`.
+
+## R7-D14. `npm audit` without exceptions
+
+**Decision:** css-what (via svgo) is pinned past its advisories by an
+`overrides` entry, like katex (R6-D1); the picomatch exception of R6-D15 is
+gone (no longer reported). `EXCEPTIONS` in `tools/check-audit.mjs` is empty.

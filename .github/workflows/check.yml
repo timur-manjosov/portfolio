@@ -42,20 +42,32 @@ jobs:
 
       - run: npm ci
 
+      # check:python (part of npm run check): ruff, mypy --strict and pytest
+      # for server/refresh_github.py and the Python tools, at the versions
+      # pinned in server/requirements-dev.txt. The runner's Python 3; a venv
+      # outside the checkout, so lint and the leak check never see it.
+      - name: Python dev tools
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r server/requirements-dev.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
       # Before the gate: every build renders the Open Graph images with
       # Chromium (tools/og-images.mjs); the browser suite below needs it too.
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
       # lint, typecheck, both builds, CSP, internal links, HTML validation,
-      # SEO/JSON-LD/sitemap, contrast, axe (jsdom), drafts filter, i18n
-      # report, npm audit (moderate and above), dark-palette snapshot,
-      # build modes, Caddy generator. The private leak check skips itself
-      # (no private file in CI).
+      # SEO/JSON-LD/sitemap, legacy URLs, GitHub data, ledger, curve,
+      # contrast, axe (jsdom), drafts filter, build modes, publish, studio,
+      # Caddy generator, deploy scripts (apply stage, publish helper,
+      # go-live with stubs), Python, npm audit (moderate and above). The
+      # private leak check skips itself (no private file in CI).
       - run: npm run check
 
       - name: Deploy scripts (ShellCheck)
-        run: shellcheck ship.sh deploy/*.sh
+        run: shellcheck go-live.sh ship.sh deploy/*.sh
 
       - name: Caddyfile.example is up to date with deploy/site-config.json
         run: |
@@ -69,9 +81,10 @@ jobs:
             echo "adapt OK: $f"
           done
 
-      # axe in light + dark, overflow at 320–1280 px, no-JS rendering,
-      # third-party requests, cookies, theme toggle, language switcher,
-      # filter, search, feeds, redirects.
+      # axe in both palettes, overflow at 320–1280 px, no-JS rendering,
+      # third-party requests, cookies, theme, command palette, work filter,
+      # live GitHub data (also hostile data), proof box, feeds, redirects,
+      # motion (none under reduced motion, no frames in the background).
       - run: npm run check:browser
 
       # Excluded one by one, each answered 403 to an automated request on
@@ -97,11 +110,3 @@ jobs:
             --root-dir ${{ github.workspace }}/dist
             dist
           fail: true
-
-      - name: Upload translation report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: i18n-report
-          path: reports/
-          if-no-files-found: ignore

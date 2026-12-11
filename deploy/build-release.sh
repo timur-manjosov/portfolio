@@ -4,8 +4,11 @@
 #   release/<id>/site.tar.gz            the release build (dist/, with private data)
 #   release/<id>/redirects.tsv          redirect table for the smoke tests
 #   release/<id>/expected-headers.tsv   security headers for the smoke tests
-#   release/<id>/language-door.tsv      Accept-Language cases for the smoke tests
+#   release/<id>/data-path.tsv          path + Cache-Control of the GitHub data
 #   release/<id>/apply-on-server.sh     the script that installs it (root)
+#   release/<id>/…                      the server parts it installs: refresh_github.py,
+#                                       the goldbug-refresh units, goldbug-publish(.sudoers.in),
+#                                       publish-on-server.sh
 #   release/<id>/SHA256SUMS             checksums of all of the above
 #   release/LATEST                      the newest <id>
 #
@@ -121,9 +124,12 @@ tar --sort=name --owner=0 --group=0 --numeric-owner \
   -C dist -czf "${out}/site.tar.gz" .
 
 node tools/caddy-site-block.mjs smoke-data "${out}"
-cp deploy/apply-on-server.sh "${out}/"
+cp deploy/apply-on-server.sh deploy/publish-on-server.sh deploy/goldbug-publish.sh \
+  deploy/goldbug-publish.sudoers.in deploy/systemd/goldbug-refresh.service.in deploy/systemd/goldbug-refresh.timer \
+  server/refresh_github.py "${out}/"
 
-files=(site.tar.gz redirects.tsv expected-headers.tsv language-door.tsv apply-on-server.sh)
+files=(site.tar.gz redirects.tsv expected-headers.tsv data-path.tsv apply-on-server.sh publish-on-server.sh
+  goldbug-publish.sh goldbug-publish.sudoers.in refresh_github.py goldbug-refresh.service.in goldbug-refresh.timer)
 if [[ ${test_only} -eq 1 ]]; then
   echo "built from ${private_file} with --test-only; never stage or apply this release" >"${out}/TEST-ONLY"
   files+=(TEST-ONLY)

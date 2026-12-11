@@ -49,6 +49,7 @@ const ids = {
   broken: "20261030T120000Z-cccccccccccc",
   d: "20261030T130000Z-dddddddddddd",
   e: "20261030T140000Z-eeeeeeeeeeee",
+  f: "20261030T150000Z-ffffffffffff",
 };
 
 /** A release directory like deploy/build-release.sh makes, from a copy of dist/. */
@@ -222,6 +223,33 @@ try {
   expect(
     p.status === 1 && /precondition/.test(p.stderr) && current() === before,
     "checksum mismatch",
+    out(p),
+  );
+
+  // 7b. A build with a symlink in it (Caddy would serve its target): refused
+  // before anything changes, although every checksum matches.
+  const linked = release(ids.f, (site) => symlinkSync("/etc/passwd", join(site, "passwd")));
+  const stageF = join(tmp, "stage", ids.f);
+  cpSync(linked, stageF, { recursive: true });
+  cpSync("deploy/publish-on-server.sh", join(stageF, "publish-on-server.sh"));
+  writeFileSync(join(stageF, "check-urls.txt"), "");
+  run("bash", [
+    "-c",
+    `cd "${stageF}" && sha256sum site.tar.gz expected-headers.tsv check-urls.txt publish-on-server.sh >PUBLISH.SHA256SUMS`,
+  ]);
+  p = script(
+    "--apply",
+    "--local",
+    "--web-root",
+    web,
+    "--base-url",
+    "http://127.0.0.1:9",
+    "--stage-dir",
+    stageF,
+  );
+  expect(
+    p.status === 1 && /not files or directories/.test(p.stderr) && current() === before,
+    "symlink in the build",
     out(p),
   );
 

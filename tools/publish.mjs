@@ -15,9 +15,15 @@
 //   3. changes against the live release: new, changed and removed URLs,
 //      scheduled posts with their dates, a warning if /now changed without
 //      a new `updated`
-//   4. confirmation (--yes skips it), upload of the content only to
-//      ~/deploy-staging/publish/<id>/, then deploy/publish-on-server.sh
-//      --apply (with sudo; --no-sudo if the web root belongs to the SSH user)
+//   4. confirmation (--yes skips it), then either
+//      - without a password, when the server has the helper of the first
+//        go-live (deploy/goldbug-publish.sh, R7 §9.2): the archive goes on
+//        stdin to `sudo -n /usr/local/sbin/goldbug-publish apply <id>`,
+//        which checks it and runs its own root-owned publish-on-server.sh
+//        (it keeps 5 releases and checks the fixed URLs only), or
+//      - otherwise (or with --with-password): upload of the content to
+//        ~/deploy-staging/publish/<id>/, then deploy/publish-on-server.sh
+//        --apply with sudo (--no-sudo if the web root belongs to the SSH user)
 //   5. that script switches `current`, checks over HTTP (200 for the changed
 //      URLs, security headers and CSP as configured) and switches back on a
 //      failure
@@ -74,6 +80,7 @@ try {
       release: { type: "string" },
       keep: { type: "string" },
       "no-sudo": { type: "boolean", default: false },
+      "with-password": { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
   }));
@@ -145,7 +152,7 @@ try {
     say(
       readFileSync(new URL(import.meta.url), "utf8")
         .split("\n")
-        .slice(0, 32)
+        .filter((_, i, all) => i < all.findIndex((l) => l.startsWith("import ")))
         .join("\n"),
     );
     process.exit(0);
@@ -170,6 +177,17 @@ if (!Number.isInteger(keep) || keep < 2 || keep > 50) {
   process.exit(2);
 }
 const remote = (cmd) => ["-o", "BatchMode=yes", sshTarget, cmd];
+
+// The passwordless helper installed by deploy/apply-on-server.sh (R7 §9.2).
+const HELPER = "/usr/local/sbin/goldbug-publish";
+const HELPER_KEEP = 5;
+const RELEASE_ID = /^\d{8}T\d{6}Z-[0-9a-f]{7,40}$/;
+/** Whether the server has the helper and sudo allows it for the SSH user without a password. */
+async function helperAvailable() {
+  if (targetDir || opts["no-sudo"] || opts["with-password"]) return false;
+  const r = await run("ssh", remote(`sudo -n -l ${HELPER} rollback`), { capture: true, quiet: true });
+  return r.code === 0;
+}
 
 /** State of the live web root, read-only (the script is piped, nothing is written). */
 async function liveState() {
@@ -256,6 +274,12 @@ async function rollback() {
         ).code,
     );
     if (code !== 0) throw new Error("rollback failed; the live release is unchanged");
+    return;
+  }
+  if (await helperAvailable()) {
+    say("rolling back through goldbug-publish (no password)");
+    const h = await run("ssh", remote(`sudo -n ${HELPER} rollback`));
+    if (h.code !== 0) throw new Error("rollback failed; the live release is unchanged");
     return;
   }
   const dir = "deploy-staging/publish/rollback";
@@ -494,6 +518,16 @@ async function publish() {
           ])
         ).code,
     );
+  } else if (await helperAvailable()) {
+    // The id goes into the remote command: only the release-id format.
+    if (!RELEASE_ID.test(id)) throw new Error(`unexpected release id: ${id}`);
+    if (keep !== HELPER_KEEP) warn(`the helper keeps ${HELPER_KEEP} releases; --keep ${keep} is ignored`);
+    say("publishing through goldbug-publish (no password)");
+    code = (
+      await run("ssh", remote(`sudo -n ${HELPER} apply ${id}`), {
+        input: readFileSync(`${stage}/site.tar.gz`),
+      })
+    ).code;
   } else {
     const remoteDir = `deploy-staging/publish/${id}`;
     await must("ssh", remote(`mkdir -p ${remoteDir}`), "creating the staging directory");

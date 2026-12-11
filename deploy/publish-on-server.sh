@@ -316,6 +316,11 @@ if [[ "${MODE}" == dry-run || "${MODE}" == apply ]]; then
     if grep -qvE '^\./([A-Za-z0-9._~@+-]+/?)*$' <<<"${listing}" || grep -qE '(^|/)\.\.(/|$)' <<<"${listing}"; then
       problem "archive contains unexpected paths"
     fi
+    # Only regular files and directories: a symlink in the build would let
+    # Caddy serve whatever it points to (file_server follows links).
+    if tar --quoting-style=escape -tvzf "${STAGE}/site.tar.gz" 2>/dev/null | cut -c1 | grep -qv '^[-d]$'; then
+      problem "archive contains entries that are not files or directories (links, devices)"
+    fi
   else
     problem "site.tar.gz missing"
   fi

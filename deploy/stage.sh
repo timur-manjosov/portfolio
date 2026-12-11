@@ -36,8 +36,10 @@ cp deploy/Caddyfile.proposed "${dir}/Caddyfile.proposed"
 cp deploy/Caddyfile.current "${dir}/Caddyfile.at-staging"
 diff -u deploy/Caddyfile.current deploy/Caddyfile.proposed >"${dir}/Caddyfile.diff" || true
 
-(cd "${dir}" && sha256sum site.tar.gz redirects.tsv expected-headers.tsv language-door.tsv apply-on-server.sh \
-  Caddyfile.proposed Caddyfile.at-staging >SHA256SUMS)
+# Every file apply-on-server.sh uses; it refuses a stage where one is not covered.
+(cd "${dir}" && sha256sum site.tar.gz redirects.tsv expected-headers.tsv data-path.tsv apply-on-server.sh \
+  publish-on-server.sh goldbug-publish.sh goldbug-publish.sudoers.in refresh_github.py \
+  goldbug-refresh.service.in goldbug-refresh.timer Caddyfile.proposed Caddyfile.at-staging >SHA256SUMS)
 
 remote="deploy-staging/${id}"
 echo "==> uploading to ${target}:~/${remote}/"

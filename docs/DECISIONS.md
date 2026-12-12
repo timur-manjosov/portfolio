@@ -1861,3 +1861,19 @@ New: `check:legacy-urls`, `check:github-data`, `check:python`,
 **Decision:** css-what (via svgo) is pinned past its advisories by an
 `overrides` entry, like katex (R6-D1); the picomatch exception of R6-D15 is
 gone (no longer reported). `EXCEPTIONS` in `tools/check-audit.mjs` is empty.
+
+## R7-D15. External link check: two NBER papers excluded one by one
+
+- **Finding:** on 2026-12-12 the lychee step failed twice in a row (one run
+  and one re-run of the job) with timeouts on two links of the Bitcoin post:
+  `https://www.nber.org/papers/w24717` (Budish 2018) and
+  `https://www.nber.org/papers/w28967` (Gabaix/Koijen 2021). lychee
+  reported 0 errors; every other step of the job was green, and `main` had
+  passed the same step the day before.
+- **Decision:** exclude exactly these two URLs in
+  `.github/workflows/check.yml`, as R6-D13 did for the blocked DOIs. Any
+  other nber.org link is still checked; the links stay in the text.
+- **Alternatives:** excluding all of nber.org (hides breakage of future
+  links); a longer timeout or more retries for every link (slows every run
+  and does not help if the runners are blocked); dropping the links (the
+  sources belong in the post).
